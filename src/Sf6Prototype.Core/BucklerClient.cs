@@ -83,6 +83,18 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         if(CharacterObserver!=null) CharacterObserver(CharacterObservation.Profile(body));
         return body;
     }
+    public async Task<SeasonMatchups> FetchMatchupsAsync(string owner, int act, MatchupMode mode, CancellationToken token)
+    {
+        var id = PlayerLookup.ParseUid(owner);
+        if (act < 0) throw new ArgumentException(Strings.InvalidSeasonFilter);
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        var payload = JsonSerializer.Serialize(new { targetShortId = long.Parse(id), targetSeasonId = act, targetModeId = (int)mode, lang = "zh-hans" });
+        var (code, body) = await GetAsync("/6/buckler/api/profile/play/act/characterwinratebyrivalcharacter", token, payload);
+        EnsureSuccess(code);
+        token.ThrowIfCancellationRequested();
+        if (!body.TrimStart().StartsWith('{')) throw new LoginRequiredException(Strings.VerificationRequired);
+        return SeasonMatchups.Parse(body, id, act, DateTimeOffset.UtcNow) with { Mode = mode };
+    }
     public async Task<string> FetchSeasonRanksAsync(string owner, int season, bool peakMr, CancellationToken token)
     {
         if (!Regex.IsMatch(owner,@"^\d{10}$")) throw new ArgumentException(Strings.InvalidPlayer);

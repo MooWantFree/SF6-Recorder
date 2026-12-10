@@ -32,6 +32,14 @@
   </ResourceDictionary>
   <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="SegmentTrack" Color="#E9E9EF"/>
+  <!-- CFN gauge distribution palette, in legend order. -->
+  <SolidColorBrush x:Key="GaugePink" Color="#D07EB5"/>
+  <SolidColorBrush x:Key="GaugeRose" Color="#B64791"/>
+  <SolidColorBrush x:Key="GaugeBerry" Color="#97116A"/>
+  <SolidColorBrush x:Key="GaugeBlue" Color="#0A64D5"/>
+  <SolidColorBrush x:Key="GaugeSky" Color="#7BA0CE"/>
+  <SolidColorBrush x:Key="GaugeGreen" Color="#2A9527"/>
+  <SolidColorBrush x:Key="GaugeGray" Color="#919191"/>
   <SolidColorBrush x:Key="SearchSurface" Color="#E6E6EC"/>
   <SolidColorBrush x:Key="AvatarPlaceholder" Color="#E9E9F0"/>
   <SolidColorBrush x:Key="ScrollThumb" Color="#BDBDC9"/>

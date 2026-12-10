@@ -30,6 +30,28 @@ internal static class BucklerClientChecks
 
         vault.Save(b);
         var selected = vault.Save(a);
+        var requestedModes = new List<int>();
+        using (var history = new BucklerClient(settings, selected, vault, _ => new ReplyHandler(async request =>
+        {
+            Check(request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath ==
+                "/6/buckler/api/profile/play/act/characterwinratebyrivalcharacter", "Season matchups use the official matrix endpoint");
+            using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            var body = payload.RootElement;
+            requestedModes.Add(body.GetProperty("targetModeId").GetInt32());
+            Check(body.GetProperty("targetShortId").GetInt64()==1234567890 && body.GetProperty("targetSeasonId").GetInt32()==0 &&
+                body.GetProperty("lang").GetString()=="zh-hans", "The request includes the player and selected ACT");
+            return Ok("{\"response\":{\"character_win_rates_by_rival_character\":[]}}");
+        }), gate))
+        {
+            foreach (var mode in new[] {MatchupMode.All, MatchupMode.Ranked, MatchupMode.Casual, MatchupMode.CustomRoom, MatchupMode.BattleHub})
+            {
+                var season = await history.FetchMatchupsAsync(a.AccountId, 0, mode, CancellationToken.None);
+                Check(season.Overall.Rate==null && season.Mode==mode,"An empty ACT zero keeps its mode");
+            }
+            Check(requestedModes.SequenceEqual([1,2,3,4,5]) && history.Requests==5,"Each matchup filter uses its official mode ID");
+            try { await history.FetchMatchupsAsync(a.AccountId,0,(MatchupMode)6,CancellationToken.None); throw new Exception("Bad mode accepted"); }
+            catch (ArgumentOutOfRangeException) { Check(history.Requests==5,"Invalid modes do not send requests"); }
+        }
         var idle = new BucklerClient(settings, selected, vault);
         vault.Activate(b.AccountId);
         idle.Dispose();

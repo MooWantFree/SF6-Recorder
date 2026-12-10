@@ -1400,4 +1400,83 @@
   <data name="QuickLaunchGameName" xml:space="preserve"><value>SF6</value></data>
   <data name="QuickLaunchAcceleratorName" xml:space="preserve"><value>加速器</value></data>
   <data name="QuickLaunchHint" xml:space="preserve"><value>软件右上角的位置出现快速启动对应程序的快捷方式</value></data>
+  <data name="StatsTab" xml:space="preserve"><value>数据</value></data>
+  <data name="StatsMatchups" xml:space="preserve"><value>角色对局</value></data>
+  <data name="StatsTrends" xml:space="preserve"><value>对战表现</value></data>
+  <data name="StatsLifetime" xml:space="preserve"><value>累计记录</value></data>
+  <data name="StatsModes" xml:space="preserve"><value>全模式</value></data>
+  <data name="StatsAscending" xml:space="preserve"><value>升序</value></data>
+  <data name="StatsDescending" xml:space="preserve"><value>降序</value></data>
+  <data name="StatsRecent" xml:space="preserve"><value>趋势（最近100场战斗）</value></data>
+  <data name="StatsCareer" xml:space="preserve"><value>全部 ACT</value></data>
+  <data name="StatsEmpty" xml:space="preserve"><value>刷新以获取该玩家的数据</value></data>
+  <data name="StatsGames" xml:space="preserve"><value>对战场次</value></data>
+  <data name="StatsRate" xml:space="preserve"><value>胜率</value></data>
+  <data name="StatsUsed" xml:space="preserve"><value>使用角色数</value></data>
+  <data name="StatsVs" xml:space="preserve"><value>{0} 的对局</value></data>
+  <data name="StatsNoRivals" xml:space="preserve"><value>暂无符合条件的对手</value></data>
+  <data name="StatsDrive" xml:space="preserve"><value>斗气槽使用率：过去平均100战</value></data>
+  <data name="StatsSuper" xml:space="preserve"><value>超级必杀槽使用率：过去平均100战</value></data>
+  <data name="StatsParry" xml:space="preserve"><value>斗气招架</value></data>
+  <data name="StatsImpact" xml:space="preserve"><value>斗气迸放</value></data>
+  <data name="StatsOverdrive" xml:space="preserve"><value>斗气爆发技</value></data>
+  <data name="StatsRush" xml:space="preserve"><value>招架斗气冲锋</value></data>
+  <data name="StatsCancel" xml:space="preserve"><value>取消斗气冲锋</value></data>
+  <data name="StatsReversal" xml:space="preserve"><value>斗气反攻</value></data>
+  <data name="StatsDamage" xml:space="preserve"><value>伤害</value></data>
+  <data name="StatsPerfect" xml:space="preserve"><value>完美招架次数</value></data>
+  <data name="StatsThrowParry" xml:space="preserve"><value>摔投对手的斗气招架次数</value></data>
+  <data name="StatsThrownParry" xml:space="preserve"><value>斗气招架被摔投次数</value></data>
+  <data name="StatsParryHeader" xml:space="preserve"><value>斗气招架：过去平均100战</value></data>
+  <data name="StatsParrySuccess" xml:space="preserve"><value>成功次数</value></data>
+  <data name="StatsImpactHeader" xml:space="preserve"><value>斗气迸放：过去平均100战</value></data>
+  <data name="StatsImpactCount" xml:space="preserve"><value>成功次数</value></data>
+  <data name="StatsReversalHeader" xml:space="preserve"><value>斗气反攻：过去平均100战</value></data>
+  <data name="StatsSuperLv1" xml:space="preserve"><value>Lv1</value></data>
+  <data name="StatsSuperLv2" xml:space="preserve"><value>Lv2</value></data>
+  <data name="StatsSuperLv3" xml:space="preserve"><value>Lv3</value></data>
+  <data name="StatsThrowCount" xml:space="preserve"><value>成功次数</value></data>
+  <data name="StatsSecond" xml:space="preserve"><value>{0}秒</value></data>
+  <data name="StatsTime" xml:space="preserve"><value>{0}次</value></data>
+  <data name="StatsReceived" xml:space="preserve"><value>承受次数</value></data>
+  <data name="StatsCounter" xml:space="preserve"><value>确反康成功次数</value></data>
+  <data name="StatsCountered" xml:space="preserve"><value>受到确反康次数</value></data>
+  <data name="StatsImpactReturn" xml:space="preserve"><value>成功对上对手的斗气迸放次数</value></data>
+  <data name="StatsImpactTaken" xml:space="preserve"><value>被对手的斗气迸放对上次数</value></data>
+  <data name="StatsThrows" xml:space="preserve"><value>摔投：过去平均100战</value></data>
+  <data name="StatsThrown" xml:space="preserve"><value>承受次数</value></data>
+  <data name="StatsTech" xml:space="preserve"><value>拆投次数</value></data>
+  <data name="StatsCorner" xml:space="preserve"><value>将对手逼进版边的时间</value></data>
+  <data name="StatsCornered" xml:space="preserve"><value>被对手逼进版边的时间</value></data>
+  <data name="StatsStun" xml:space="preserve"><value>让对手眩晕次数</value></data>
+  <data name="StatsStunned" xml:space="preserve"><value>眩晕次数</value></data>
+  <data name="StatsSeconds" xml:space="preserve"><value>{0}秒</value></data>
+  <data name="StatsPlayTime" xml:space="preserve"><value>游戏时长</value></data>
+  <data name="StatsDuration" xml:space="preserve"><value>{0} 小时 {1} 分</value></data>
+  <data name="StatsShortTime" xml:space="preserve"><value>{0} 分 {1} 秒</value></data>
+  <data name="StatsTour" xml:space="preserve"><value>环球游历</value></data>
+  <data name="StatsOffline" xml:space="preserve"><value>离线赛</value></data>
+  <data name="StatsArcade" xml:space="preserve"><value>街机</value></data>
+  <data name="StatsTraining" xml:space="preserve"><value>练习</value></data>
+  <data name="StatsExtreme" xml:space="preserve"><value>特殊赛</value></data>
+  <data name="StatsAvatar" xml:space="preserve"><value>虚拟形象房间</value></data>
+  <data name="StatsPoints" xml:space="preserve"><value>格斗点</value></data>
+  <data name="StatsGround" xml:space="preserve"><value>斗场</value></data>
+  <data name="StatsCheers" xml:space="preserve"><value>喝彩</value></data>
+  <data name="StatsPlayerLikes" xml:space="preserve"><value>玩家</value></data>
+  <data name="StatsBattleLikes" xml:space="preserve"><value>对战 / 观战</value></data>
+  <data name="StatsChallenges" xml:space="preserve"><value>完成挑战</value></data>
+  <data name="StatsAchievements" xml:space="preserve"><value>格斗成就</value></data>
+  <data name="StatsAiRank" xml:space="preserve"><value>V 对手最高段位</value></data>
+  <data name="StatsAiWins" xml:space="preserve"><value>V 对手挑战完成数</value></data>
+  <data name="StatsLifetimeGames" xml:space="preserve"><value>累计对战</value></data>
+  <data name="StatsNavigation" xml:space="preserve"><value>{0} · 数据</value></data>
+  <data name="StatsOwn" xml:space="preserve"><value>我的数据</value></data>
+  <data name="StatsUses" xml:space="preserve"><value>使用次数</value></data>
+  <data name="StatsStuns" xml:space="preserve"><value>眩晕：过去平均100战</value></data>
+  <data name="StatsImpactSelf" xml:space="preserve"><value>[自行使用]</value></data>
+  <data name="StatsImpactOpponent" xml:space="preserve"><value>[对手使用]</value></data>
+  <data name="StatsWall" xml:space="preserve"><value>版边：过去平均100战</value></data>
+  <data name="StatsCriticalArt" xml:space="preserve"><value>终极必杀技</value></data>
+  <data name="StatsTimes" xml:space="preserve"><value>{0}次</value></data>
 </root>

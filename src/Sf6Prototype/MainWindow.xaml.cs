@@ -57,6 +57,8 @@ public partial class MainWindow : ChromeWindow
     public MainWindow()
     {
         InitializeComponent();
+        TitleBar.SizeChanged += (_, e) =>
+            AccountName.Visibility = e.NewSize.Width < 1240 ? Visibility.Collapsed : Visibility.Visible;
         InitializeWindowChrome(WindowSurface,TitleBar,MaximizeButton);
         InitializeRefreshProgress();
         _sync.RequestChanged += RequestProgress;
@@ -113,6 +115,8 @@ public partial class MainWindow : ChromeWindow
         History.PlayerChanged += RequestCancellation;
         History.TagsChanged += ()=>ReloadLocal(preserveViewport:true,refreshImages:false);
         Scores.DataRequested += () => _ = EnsureScoreRangeAsync();
+        Stats.MatchupsRequested += LoadMatchupsAsync;
+        Stats.ScopeChanged += () => { if (_ready && PageTabs.SelectedIndex == 2) RefreshViewedPlayerUi(); };
         PreviewMouseDown += async (_,e) =>
         {
             if(e.ChangedButton==MouseButton.XButton1)
@@ -170,6 +174,7 @@ public partial class MainWindow : ChromeWindow
     {
         _loadingInBackground=busy && background;
         _busy = busy; History.SetLoading(busy && !background); Scores.SetLoading(busy && !background && PageTabs.SelectedIndex==1);
+        Stats.SetBusy(busy);
         // Keep hover/keyboard tooltips available while the button displays progress.
         SyncButton.IsHitTestVisible = SyncButton.Focusable = true;
         if(busy)
@@ -198,6 +203,7 @@ public partial class MainWindow : ChromeWindow
         try
         {
             History.RefreshLanguage();Scores.RefreshLanguage();Detail.RefreshLanguage(detail);
+            if(PageTabs.SelectedIndex==2) Stats.Reload(_archive);
             foreach(var window in _opponents.Values) window.RefreshCharacterNames();
         }
         finally {_restoringView=restoring;_reloadingLocal=reloading;}
@@ -489,6 +495,7 @@ public partial class MainWindow : ChromeWindow
             LocalizationWpf.Apply(_settings.Language);
             StartupUpdateNotice.RefreshLanguage();
             History.RefreshLanguage(); Scores.RefreshLanguage();
+            if(PageTabs.SelectedIndex==2) Stats.Reload(_archive);
             Detail.RefreshLanguage(detail);
             RefreshAccountUi(); RefreshViewedPlayerUi(); UpdateSearchEmptyState();
             PaintMatchEndStatus();
@@ -684,6 +691,7 @@ public partial class MainWindow : ChromeWindow
         _reloadingLocal=true;
         try { History.Reload(preserveViewport,restoredView?.History,automaticRefresh); Scores.Reload(restoredView?.Scores); }
         finally { _reloadingLocal=false; }
+        if(PageTabs.SelectedIndex==2) Stats.Reload(_archive);
         var selected=PageTabs.SelectedIndex==1 ? Scores.Selected : History.Selected;
         var active=PageTabs.SelectedIndex==1 ? _archive : History.ActiveArchive ?? _archive;
         Detail.Bind(active);
@@ -768,14 +776,16 @@ public partial class MainWindow : ChromeWindow
         _navigation.UpdateName(_profiles.Profile(_navigation.Current.Id)?.Name ?? _archive.All.FirstOrDefault()?.PlayerName);
         var viewed=PageTabs.SelectedIndex==0 && History.FavoritesOnly ? History.FavoritePlayer ?? _navigation.Current : _navigation.Current;
         var signedInId=_vault.Load()?.AccountId;
-        ViewedPlayerName.Text = viewed.Id==signedInId ? Strings.MyRecords : viewed.DisplayName;
+        ViewedPlayerName.Text = viewed.Id==signedInId
+            ? PageTabs.SelectedIndex==2 ? Strings.StatsOwn : Strings.MyRecords
+            : viewed.DisplayName;
         ViewedPlayerName.ToolTip = $"{viewed.DisplayName}\nUID {viewed.Id}";
         Detail.CurrentPlayerId=_navigation.Current.Id;
         Detail.IsFavoritesView=History.FavoritesOnly;
         BackButton.IsEnabled=_navigation.CanGoBack;
         ForwardButton.IsEnabled=_navigation.CanGoForward;
         HomeButton.IsEnabled=_navigation.Home.IsValid;
-        var lastUpdated = _store.LastSuccessfulLoad(viewed.Id);
+        var lastUpdated = PageTabs.SelectedIndex==2 ? Stats.FetchedAt : _store.LastSuccessfulLoad(viewed.Id);
         _viewingActiveAccount=viewed.Id==signedInId;
         _lastViewedUpdate=lastUpdated; UpdateRefreshReminder();
         _headerViewOwner=viewed.Id;
@@ -907,11 +917,14 @@ public partial class MainWindow : ChromeWindow
     {
         if (History == null || Scores == null || Detail == null) return;
         var scores = PageTabs.SelectedIndex == 1;
+        var stats = PageTabs.SelectedIndex == 2;
         if(_ready && !_restoringView && History.FavoritesOnly && History.FavoritePlayer?.Id!=_navigation.Current.Id) RequestCancellation();
         if(_ready) Scores.SetLoading(scores && _busy && !_loadingInBackground);
-        History.Visibility = scores ? Visibility.Collapsed : Visibility.Visible;
-        HistoryHost.Visibility = scores ? Visibility.Collapsed : Visibility.Visible;
+        History.Visibility = HistoryHost.Visibility = scores || stats ? Visibility.Collapsed : Visibility.Visible;
         Scores.Visibility = scores ? Visibility.Visible : Visibility.Collapsed;
+        Stats.Visibility = stats ? Visibility.Visible : Visibility.Collapsed;
+        Detail.Visibility = stats ? Visibility.Collapsed : Visibility.Visible;
+        if(_ready && stats && !_restoringView) Stats.Reload(_archive);
         if(_ready) Detail.Bind(scores ? _archive : History.ActiveArchive ?? _archive);
         Detail.Show(scores ? Scores.Selected : History.Selected);
         if(_ready) RefreshViewedPlayerUi();
@@ -954,6 +967,8 @@ public partial class MainWindow : ChromeWindow
     {
         await Task.Delay(400); Capture();
         PageTabs.SelectedIndex = 1; await Task.Delay(400);
+        PageTabs.SelectedIndex = 2; await Task.Delay(400);
+        await Stats.CaptureSectionsAsync();
         PageTabs.SelectedIndex = 0; await Task.Delay(200);
         var settings = CreateSettingsWindow(); settings.Show(); await Task.Delay(1600); settings.Close();
     }

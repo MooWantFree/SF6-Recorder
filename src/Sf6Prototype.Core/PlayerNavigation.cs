@@ -40,7 +40,8 @@ public sealed record PlayerViewState
 
 public sealed record NavigationDestination(PlayerIdentity Player,PlayerViewState View,int Steps)
 {
-    public string Title => View.PageIndex==1 ? Localization.Format(Strings.ScoreNavigationTitle, Player.DisplayName, (View.Scores.ShowMr ? "MR" : "LP")) :
+    public string Title => View.PageIndex==2 ? Localization.Format(Strings.StatsNavigation, Player.DisplayName) :
+        View.PageIndex==1 ? Localization.Format(Strings.ScoreNavigationTitle, Player.DisplayName, (View.Scores.ShowMr ? "MR" : "LP")) :
         View.History.FavoritesOnly ? Localization.Format(Strings.FavoritesNavigationTitle, (View.History.FavoritePlayer ?? Player).DisplayName) :
         Localization.Format(Strings.HistoryNavigationTitle, Player.DisplayName, BattleCategory.All.FirstOrDefault(c=>c.Key==View.History.Category)?.ShortName ?? Strings.All);
 }

@@ -1,0 +1,250 @@
+<UserControl x:Class="Sf6Prototype.StatsView" Language="{DynamicResource UiLanguage}" Background="{StaticResource Canvas}"
+  xmlns:local="clr-namespace:Sf6Prototype"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="Heading" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="15"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="StatRow" TargetType="ListBoxItem" BasedOn="{StaticResource MatchItem}">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    </Style>
+    <Style x:Key="SortHeader" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+      <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Ink2}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="Padding" Value="0,0,2,0"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="{Binding Tag,RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,4,0"/>
+          <TextBlock Text="{Binding}"/>
+        </StackPanel>
+      </DataTemplate></Setter.Value></Setter>
+      <Style.Triggers>
+        <Trigger Property="Tag" Value="↑"><Setter Property="Foreground" Value="{StaticResource AccentText}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+        <Trigger Property="Tag" Value="↓"><Setter Property="Foreground" Value="{StaticResource AccentText}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="TrendHeading">
+      <TextBlock Style="{StaticResource Heading}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Title}"><Run
+          Text="{Binding Subject, Mode=OneWay}"/><Run Text="{Binding Period, Mode=OneWay}" FontSize="12"
+          FontWeight="Normal" Foreground="{StaticResource Ink3}"/></TextBlock>
+    </DataTemplate>
+    <DataTemplate x:Key="TrendRow">
+      <Border Margin="10,0" BorderBrush="{StaticResource LineSubtle}" BorderThickness="0,0,0,1" Padding="{DynamicResource TrendPadding}">
+        <DockPanel VerticalAlignment="Center">
+          <TextBlock x:Name="TrendValue" DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource Number}"
+                     FontSize="14" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{StaticResource Ink2}" TextWrapping="Wrap"/>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="TrendRows">
+      <Grid>
+        <StackPanel Margin="-10,0">
+          <UniformGrid Rows="1" Visibility="{Binding Compare}">
+            <TextBlock Text="{DynamicResource I18n.StatsImpactSelf}" Style="{StaticResource Caption}"
+                       Margin="10,0" Foreground="{StaticResource AccentText}" FontWeight="SemiBold"/>
+            <TextBlock Text="{DynamicResource I18n.StatsImpactOpponent}" Style="{StaticResource Caption}"
+                       Margin="10,0" Foreground="{StaticResource Ink2}" FontWeight="SemiBold"/>
+          </UniformGrid>
+          <ItemsControl ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <ItemsControl ItemsSource="{Binding}" ItemTemplate="{StaticResource TrendRow}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <Border Width="1" Background="{StaticResource Line}" HorizontalAlignment="Center" Visibility="{Binding Compare}"/>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="TimeComparison">
+      <Border Background="{StaticResource SurfaceHover}" CornerRadius="6" Margin="0,4,0,0" Padding="0,12">
+        <Grid>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <StackPanel Margin="14,0">
+                <TextBlock Text="{Binding Name}" Foreground="{StaticResource Ink2}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TrendValue" Text="{Binding Value}" Style="{StaticResource Number}" FontSize="22"
+                           FontWeight="SemiBold" Margin="0,4,0,0"/>
+              </StackPanel>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Width="1" Background="{StaticResource Line}" HorizontalAlignment="Center"/>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="TrendColumn">
+      <Grid Margin="6,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="ChartHeight"/><RowDefinition/></Grid.RowDefinitions>
+        <Border Style="{StaticResource Card}" Padding="18,12,10,10" Margin="0,0,0,10">
+          <DockPanel>
+            <ContentPresenter DockPanel.Dock="Top" Content="{Binding Chart}" ContentTemplate="{StaticResource TrendHeading}" Margin="0,0,0,6"/>
+            <local:StatsGauge DataContext="{Binding Chart}"/>
+          </DockPanel>
+        </Border>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="18,0,18,8">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <StackPanel Margin="{DynamicResource GroupSpacing}">
+                  <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource TrendHeading}" Margin="0,0,0,4"/>
+                  <ContentPresenter x:Name="Rows" Content="{Binding}" ContentTemplate="{StaticResource TrendRows}"/>
+                </StackPanel>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding SideBySide}" Value="True">
+                    <Setter TargetName="Rows" Property="ContentTemplate" Value="{StaticResource TimeComparison}"/>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="MetricGroup">
+      <StackPanel Margin="18,14,18,0">
+        <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate><DataTemplate>
+            <Border BorderBrush="{StaticResource LineSubtle}" BorderThickness="0,0,0,1" Padding="0,8" ToolTip="{Binding Detail}">
+              <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource Number}" FontSize="14" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  <ContentControl DockPanel.Dock="Left" Content="{Binding Image}" Style="{StaticResource Portrait}" Width="28" Height="28" Margin="0,0,10,0" Visibility="{Binding Portrait}"/>
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{StaticResource Ink2}" TextWrapping="Wrap"/>
+                </DockPanel>
+                <Grid Grid.Row="1" Margin="0,6,0,0" Height="4" Visibility="{Binding Bar}">
+                  <Border Background="{StaticResource SegmentTrack}" CornerRadius="2"/>
+                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Filled}"/><ColumnDefinition Width="{Binding Remaining}"/></Grid.ColumnDefinitions>
+                    <Border Background="{StaticResource Accent}" CornerRadius="2"/>
+                  </Grid>
+                </Grid>
+              </Grid>
+            </Border>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GroupColumn">
+      <Border Style="{StaticResource Card}" Margin="6,0" Padding="0,0,0,10">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding}" ItemTemplate="{StaticResource MetricGroup}"/>
+        </ScrollViewer>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid>
+    <TextBlock x:Name="Empty" Text="{DynamicResource I18n.StatsEmpty}" Foreground="{StaticResource Ink2}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <Grid x:Name="Body" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <DockPanel>
+        <ComboBox x:Name="SeasonPicker" DockPanel.Dock="Right" Width="178" Margin="12,0,0,0" VerticalAlignment="Center"
+                  SelectedValuePath="Id" DisplayMemberPath="Label" SelectionChanged="FilterChanged"
+                  AutomationProperties.Name="{DynamicResource I18n.Season}"/>
+        <ComboBox x:Name="ModePicker" DockPanel.Dock="Right" Width="164" VerticalAlignment="Center"
+                  SelectedValuePath="Id" DisplayMemberPath="Label" SelectionChanged="FilterChanged"
+                  AutomationProperties.Name="{DynamicResource I18n.Mode}"/>
+        <TextBlock DockPanel.Dock="Right" x:Name="Scope" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+        <ListBox x:Name="Sections" Style="{StaticResource TabStrip}" ItemContainerStyle="{StaticResource CategoryTab}"
+                 SelectedIndex="0" SelectionChanged="SectionChanged" AutomationProperties.Name="{DynamicResource I18n.StatsTab}">
+          <ListBoxItem Content="{DynamicResource I18n.StatsMatchups}"/>
+          <ListBoxItem Content="{DynamicResource I18n.StatsTrends}"/>
+          <ListBoxItem Content="{DynamicResource I18n.StatsLifetime}"/>
+        </ListBox>
+      </DockPanel>
+      <ItemsControl x:Name="Summary" Grid.Row="1" Margin="2,16,0,18">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate><DataTemplate>
+          <StackPanel>
+            <TextBlock Text="{Binding Name}" Style="{StaticResource Caption}"/>
+            <TextBlock Text="{Binding Value}" Style="{StaticResource Number}" FontSize="26" FontWeight="SemiBold" Margin="0,3,0,0"/>
+          </StackPanel>
+        </DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Grid x:Name="Matchups" Grid.Row="2">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="0.38*" MinWidth="360"/><ColumnDefinition Width="0.62*"/></Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="0,0,0,4">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" Height="56" Margin="18,0">
+              <TextBlock Text="{DynamicResource I18n.Character}" Style="{StaticResource Heading}"/>
+              <TextBlock Text="{DynamicResource I18n.StatsRate}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <ListBox x:Name="Fighters" BorderThickness="0" Padding="0" Background="Transparent" ItemContainerStyle="{StaticResource StatRow}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="FighterChanged" AutomationProperties.Name="{DynamicResource I18n.Character}">
+              <ListBox.ItemTemplate><DataTemplate>
+                <Grid Margin="16,10" MinHeight="42">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <ContentControl Content="{Binding Image}" Style="{StaticResource Portrait}" Width="40" Height="40" HorizontalAlignment="Left" Visibility="{Binding Portrait}"/>
+                  <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE902;" FontSize="20" Foreground="{StaticResource AccentText}" Margin="10,0" VerticalAlignment="Center" Visibility="{Binding Aggregate}"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Record}" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0,0,0">
+                    <TextBlock Text="{Binding Rate}" Style="{StaticResource Number}" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Right"/>
+                    <TextBlock Text="{Binding Rating}" Style="{StaticResource Caption}" HorizontalAlignment="Right" Visibility="{Binding RatingVisibility}"/>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0,0,0,4">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" Height="56" Margin="18,0">
+              <TextBlock x:Name="RivalTitle" Style="{StaticResource Heading}" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+            <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceMuted}" Padding="18,0,24,0">
+              <DockPanel>
+                <Button x:Name="ByRate" DockPanel.Dock="Right" Width="84" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsRate}" Click="SortClicked"/>
+                <Button x:Name="ByMatches" DockPanel.Dock="Right" Width="82" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsGames}" Click="SortClicked"/>
+                <TextBlock DockPanel.Dock="Left" Width="180" Text="{DynamicResource I18n.OpponentCharacter}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                <TextBlock Text="50%" Margin="0,0,12,0" TextAlignment="Center" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <Grid>
+              <TextBlock x:Name="NoRivals" Text="{DynamicResource I18n.StatsNoRivals}" Foreground="{StaticResource Ink2}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              <ScrollViewer x:Name="RivalScroll" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="Rivals">
+                  <ItemsControl.ItemTemplate><DataTemplate>
+                    <Border Padding="18,7" BorderBrush="{StaticResource LineSubtle}" BorderThickness="0,0,0,1">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Rate}" Width="84" FontSize="15" FontWeight="SemiBold" Style="{StaticResource Number}" Foreground="{Binding Color}" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Matches}" Width="82" FontSize="14" Style="{StaticResource Number}" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <ContentControl DockPanel.Dock="Left" Content="{Binding Image}" Style="{StaticResource Portrait}" Width="32" Height="32"/>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Margin="10,0,12,0" Width="126" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <Grid VerticalAlignment="Center" Margin="0,0,10,0">
+                          <Border Background="{StaticResource SegmentTrack}" Height="7" CornerRadius="3.5"/>
+                          <Grid Height="7"><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Filled}"/><ColumnDefinition Width="{Binding Remaining}"/></Grid.ColumnDefinitions>
+                            <Border Background="{Binding Color}" CornerRadius="3.5"/>
+                          </Grid>
+                          <Border Width="1" Height="13" HorizontalAlignment="Center" Background="{StaticResource Ink3}"/>
+                        </Grid>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+      <ItemsControl Grid.Row="1" Grid.RowSpan="2" Margin="-6,14,-6,0" x:Name="Trends" SizeChanged="TrendsSizeChanged" Grid.IsSharedSizeScope="True"
+                    Visibility="Collapsed" ItemTemplate="{StaticResource TrendColumn}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+      <ItemsControl Grid.Row="2" Margin="-6,0" x:Name="Columns" Visibility="Collapsed" ItemTemplate="{StaticResource GroupColumn}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+      <Grid x:Name="SeasonLoading" Grid.Row="1" Grid.RowSpan="2" Background="{StaticResource Canvas}" Visibility="Collapsed">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <ContentControl Style="{StaticResource LoadingSpinner}" Margin="0,0,8,0"/>
+          <TextBlock Text="{DynamicResource I18n.Loading}" Foreground="{StaticResource Ink2}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

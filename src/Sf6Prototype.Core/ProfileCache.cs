@@ -30,6 +30,48 @@ public sealed class ProfileCache(string directory)
         WriteJson(Path.Combine(directory,"profile-"+player.Id+".json"),new ProfileMetadata(player.Id,player.Name,previous?.AvatarPath ?? "",DateTimeOffset.UtcNow,previous?.DailyRefreshedAt));
     }
     public CurrentScores? Scores(string id) => Regex.IsMatch(id, @"^\d{10}$") ? Read<CurrentScores>(Path.Combine(directory, "scores-" + id + ".json")) : null;
+    private string StatsPath(string id) => Path.Combine(directory, "play-stats-" + PlayerLookup.ParseUid(id) + ".json");
+    private string SeasonPath(string id, int act, MatchupMode mode)
+    {
+        var suffix = mode == MatchupMode.All ? "" : $"-mode-{(int)mode}";
+        return Path.Combine(directory, $"matchups-{PlayerLookup.ParseUid(id)}-{act}{suffix}.json");
+    }
+    public SeasonMatchups? Matchups(string owner, int act, MatchupMode mode = MatchupMode.All)
+    {
+        try
+        {
+            var data = Read<SeasonMatchups>(SeasonPath(owner, act, mode));
+            return data is { Overall:not null, Characters:not null, Rivals:not null } &&
+                data.Owner == owner && data.Act == act && data.Mode == mode ? data : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { Diagnostics.Write("profile", "read_matchups", e); return null; }
+    }
+    public void SaveMatchups(SeasonMatchups data) =>
+        AtomicFile.WriteText(SeasonPath(data.Owner, data.Act, data.Mode), JsonSerializer.Serialize(data));
+    public PlayStats? Stats(string id)
+    {
+        if (!new PlayerIdentity(id, "").IsValid) return null;
+        try
+        {
+            var value = Read<PlayStats>(StatsPath(id));
+            return value is { Overall:not null, Characters:not null, Rivals:not null, Ranks:not null,
+                Points:not null, Seconds:not null, Metrics:not null } && value.Owner == id ? value : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { Diagnostics.Write("profile", "read_stats", e); return null; }
+    }
+    public void SaveStats(string owner, string json, DateTimeOffset fetchedAt)
+    {
+        var stats = PlayStats.Parse(json, owner, fetchedAt);
+        AtomicFile.WriteText(StatsPath(owner), JsonSerializer.Serialize(stats));
+    }
+    private void TrySaveStats(string owner, string json, DateTimeOffset fetchedAt)
+    {
+        // An optional stats section must never block a score settlement.
+        try { SaveStats(owner, json, fetchedAt); }
+        catch (Exception e) when (e is not OutOfMemoryException) { Diagnostics.Write("profile", "save_stats", e); }
+    }
     public string? CharacterImage(int id, string? name = null)
     {
         var path=Characters.FirstOrDefault(c=>c.Id==id || c.Name==name)?.ImagePath;
@@ -87,6 +129,7 @@ public sealed class ProfileCache(string directory)
         // Capture scores only after reading the latest ranked head. Login, older-page
         // prefetch and unrelated-category loads must not settle an outdated newest match.
         if (captureScores) SaveScores(owner, json, DateTimeOffset.UtcNow);
+        else TrySaveStats(owner, json, DateTimeOffset.UtcNow);
         return Characters.Where(c => !File.Exists(c.ImagePath)).Select(c =>
             new ImageDownload($"/6/buckler/assets/images/material/character/character_{c.ToolName}_l.png", c.ImagePath)).ToArray();
     }
@@ -117,6 +160,7 @@ public sealed class ProfileCache(string directory)
         {
             var profile = RankProfiles.ParseProfile(playJson, owner);
             WriteJson(Path.Combine(directory, "scores-" + owner + ".json"), new CurrentScores(fetchedAt, profile.CurrentSeason, profile.Characters));
+            TrySaveStats(owner, playJson, fetchedAt);
         }
         catch (Exception e) when (e is InvalidDataException or KeyNotFoundException or InvalidOperationException or JsonException)
         { Diagnostics.Write("profile", "save_scores", e); throw; }

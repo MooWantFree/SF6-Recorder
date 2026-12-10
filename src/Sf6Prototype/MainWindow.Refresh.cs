@@ -13,6 +13,12 @@ public partial class MainWindow
     private Task BeginLoadAsync(PlayerLoadIntent intent)
     {
         if (_busy || _preparingViews > 0 || !_ready || _exitRequested || _stoppingRefresh) return Task.CompletedTask;
+        if (PageTabs.SelectedIndex == 2)
+        {
+            if (intent != PlayerLoadIntent.Refresh || App.Capture) return Task.CompletedTask;
+            return Stats.FilteredMatchups is { } selection ? Stats.SelectMatchupsAsync(selection.Act, selection.Mode, refresh:true)
+                : _sync.RunAsync(new(SyncOperation.ManualRefresh), RefreshStatsAsync);
+        }
 
         var page = PageTabs.SelectedIndex == 1 ? RefreshPage.Scores :
             History.FavoritesOnly ? RefreshPage.Favorites : RefreshPage.History;
@@ -26,6 +32,64 @@ public partial class MainWindow
         var operation = request.Reset ? SyncOperation.ManualRefresh : SyncOperation.LoadHistory;
         return _sync.RunAsync(new(operation, Quiet:!request.Reset && page != RefreshPage.Scores),
             context => LoadPagesAsync(request, pager, route, context));
+    }
+
+    private Task<SeasonMatchups?> LoadMatchupsAsync(int act, MatchupMode mode)
+    {
+        if (_busy || !_ready || _exitRequested || App.Capture || PageTabs.SelectedIndex != 2)
+            return Task.FromResult<SeasonMatchups?>(null);
+        var target = new RefreshViewTarget(_navigation.Current.Id, _navigationVersion);
+        return _sync.RunAsync<SeasonMatchups?>(new(SyncOperation.ManualRefresh), async context =>
+        {
+            try
+            {
+                if (_vault.Load() is not { } session)
+                {
+                    ShowNotice(Strings.SignInFirst, true, Strings.SignIn, () => _ = LoginAsync());
+                    return null;
+                }
+                HideNotice();
+                using var client = CreateClient(session, target.Owner, observeCharacterNames:false);
+                client.Activity += context.Report;
+                ProgressStage(Strings.UpdatingCharacterProfiles);
+                var data = await client.FetchMatchupsAsync(target.Owner, act, mode, context.Token);
+                if (!target.CanPublish(CurrentRefreshView(), context.Token)) return null;
+                _profiles.SaveMatchups(data);
+                context.Complete();
+                return data;
+            }
+            catch (OperationCanceledException) when (context.Token.IsCancellationRequested) { return null; }
+            catch (Exception ex) { context.Fail(ex); ReportError(ex); return null; }
+        });
+    }
+
+    private async Task RefreshStatsAsync(SyncContext context)
+    {
+        var target = new RefreshViewTarget(_navigation.Current.Id, _navigationVersion);
+        var token = context.Token;
+        try
+        {
+            if (_vault.Load() is not { } session)
+            {
+                ShowNotice(Strings.SignInFirst, true, Strings.SignIn, () => _ = LoginAsync());
+                return;
+            }
+            HideNotice();
+            using var client = CreateClient(session, target.Owner);
+            client.Activity += context.Report;
+            ProgressStage(Strings.UpdatingCharacterProfiles);
+            var json = await client.FetchPlayAsync(target.Owner, token);
+            token.ThrowIfCancellationRequested();
+            _profiles.SaveStats(target.Owner, json, DateTimeOffset.UtcNow);
+            if (target.CanPublish(CurrentRefreshView(), token) && PageTabs.SelectedIndex == 2)
+            {
+                Stats.Reload(_archive);
+                RefreshViewedPlayerUi();
+            }
+            context.Complete();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { context.Fail(ex); ReportError(ex); }
     }
 
     private RefreshViewTarget? CurrentRefreshView() =>

@@ -24,6 +24,7 @@ internal static class Program
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri($"pack://application:,,,/{assembly};component/Themes/Utility.xaml")});
         if(args.Contains("--match-end-follow-capture")) {MatchEndFollowChecks.Capture();app.Shutdown();return;}
         if(args.Contains("--cancellation-checks")) {Console.WriteLine($"Passed {CancellationChecks.Run()} cancellation checks.");app.Shutdown();return;}
+        if(args.Contains("--localization-checks")) {Console.WriteLine($"Passed {LocalizationChecks.Run()} localization checks.");app.Shutdown();return;}
         var main=new MainWindow();
         count+=StatusFileChecks.Run(main);
         main.ApplyTemplate();main.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ContextIdle);
@@ -42,7 +43,15 @@ internal static class Program
         clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(uid.Text=="" && clear.Visibility==Visibility.Collapsed,"The clear action empties the field and hides its own button");
         main.SetValue(MainWindow.IsPlayerSearchActiveProperty,false);
-        Check(((ListBox)main.FindName("PageTabs")).Items.Count==2,"Bookmarks remain a history filter without creating another page");
+        var tabs=(ListBox)main.FindName("PageTabs");
+        Check(tabs.Items.Count==3 && ((ListBoxItem)tabs.Items[2]).Content?.ToString()==Strings.StatsTab,"Stats follows matches and scores, with bookmarks remaining a history filter");
+        tabs.SelectedIndex=2;
+        Check(((StatsView)main.FindName("Stats")).Visibility==Visibility.Visible &&
+            ((FrameworkElement)main.FindName("Detail")).Visibility==Visibility.Collapsed &&
+            ((FrameworkElement)main.FindName("HistoryHost")).Visibility==Visibility.Collapsed &&
+            ((FrameworkElement)main.FindName("Scores")).Visibility==Visibility.Collapsed,"Stats uses the full content width");
+        tabs.SelectedIndex=0;
+        Check(((FrameworkElement)main.FindName("Detail")).Visibility==Visibility.Visible,"Returning to history restores match details");
         var dataRoot=System.IO.Path.Combine(Environment.CurrentDirectory,".local","checks",Guid.NewGuid().ToString("N"));
         var store=new BattleStore(System.IO.Path.Combine(dataRoot,"ui.sqlite"));
         const string player="1234567890";

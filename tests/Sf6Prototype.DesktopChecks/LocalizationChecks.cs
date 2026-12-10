@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Sf6Prototype;
@@ -23,6 +24,74 @@ internal static class LocalizationChecks
         File.WriteAllText(Path.Combine(root,"character-names.json"),System.Text.Json.JsonSerializer.Serialize(new CharacterNameCatalog(1,
             [new(1,"ryu",new(){["en"]="RYU",["zh-Hans"]="隆",["zh-Hant"]="隆",["ja"]="リュウ"})])));
         var archive=new Archive(store,new ProfileCache(root));archive.Load(owner);
+        archive.Profiles.SaveStats(owner, """
+            {"pageProps":{"fighter_banner_info":{"personal_info":{"short_id":"1234567890"}},
+            "play":{"current_season_id":14,"season_ids":[14,13,0],"character_league_infos":[],
+            "battle_stats":{"gauge_rate_drive_guard":0.7499,"gauge_rate_drive_impact":0.25,"gauge_rate_drive_arts":0,
+                "gauge_rate_sa_lv1":0,"gauge_rate_sa_lv2":0,"gauge_rate_sa_lv3":1,"gauge_rate_ca":0,
+                "drive_reversal":0.1,"drive_parry":0.2,"throw_drive_parry":0.3,"received_throw_drive_parry":0.4,"just_parry":0.5,
+                "drive_impact":0.6,"punish_counter":0.7,"drive_impact_to_drive_impact":0.8,"received_drive_impact":0.9,
+                "received_punish_counter":1,"received_drive_impact_to_drive_impact":1.1,"stun":1.2,"received_stun":1.3,
+                "throw_count":1.4,"received_throw_count":1.5,"throw_tech":1.6,"corner_time":1.7,"cornered_time":1.8,
+                "rank_match_play_count":9999,"target_clear_count":8765},
+            "character_win_rates":[{"character_id":1,"character_name":"Original","battle_count":20,"win_count":9}],
+            "character_win_rates_by_rival_character":[{"character_id":1,"rival_character_win_rates":[
+              {"rival_character_id":2,"battle_count":12,"win_count":3},{"rival_character_id":3,"battle_count":6,"win_count":5},
+              {"rival_character_id":4,"battle_count":2,"win_count":1}]}]}}}
+            """,DateTimeOffset.UtcNow);
+        var stats=new StatsView();
+        var fighters=(ListBox)stats.FindName("Fighters");
+        var rivals=(ItemsControl)stats.FindName("Rivals");
+        var seasons=(ComboBox)stats.FindName("SeasonPicker");
+        var modes=(ComboBox)stats.FindName("ModePicker");
+        stats.Reload(archive);
+        Check(modes.Items.Count==5 && Equals(modes.SelectedValue,MatchupMode.All),"All modes is selected by default");
+        Check(stats.FindName("ByWins")==null && ((ItemsControl)stats.FindName("Summary")).Items.Count==3,
+            "Matchups omits the wins column and the corresponding summary");
+        int[] Order() => rivals.Items.Cast<object>().Select(item =>
+            ((CharacterRecord)item.GetType().GetProperty("Data")!.GetValue(item)!).Id).ToArray();
+        void Sort(string name, string arrow, params int[] ids)
+        {
+            var header=(Button)stats.FindName(name);
+            header.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(Order().SequenceEqual(ids) && Equals(header.Tag,arrow),$"{name} sorts numeric values {arrow}");
+        }
+        Check(fighters.SelectedIndex==1 && Order().SequenceEqual([2,3,4]),"The most played fighter shows all opponents, including small samples");
+        Sort("ByMatches","↑",4,3,2);
+        Sort("ByMatches","↓",2,3,4);
+        Sort("ByRate","↓",3,4,2);
+        Sort("ByRate","↑",2,4,3);
+        Check(seasons.Items.Count==3 && Equals(seasons.SelectedValue,14),"Stats uses the available seasons including ACT zero");
+        var previous=DateTimeOffset.UtcNow.AddDays(-1);
+        archive.Profiles.SaveMatchups(new(owner,13,previous,new(253,"",5,2),[new(1,"Raw",5,2)],
+            new() { [1]=[new(2,"Opponent",5,2)] }));
+        int requests=0;
+        stats.MatchupsRequested+=(_,_)=>{requests++;return Task.FromResult<SeasonMatchups?>(null);};
+        seasons.SelectedValue=13;
+        Check(stats.FilteredMatchups?.Act==13 && stats.FetchedAt==previous && rivals.Items.Count==1 && requests==0,
+            "Selecting a cached season switches the matrix without a request");
+        seasons.SelectedValue=0;
+        Check(requests==1 && Equals(seasons.SelectedValue,13) && stats.FilteredMatchups?.Act==13 && rivals.Items.Count==1,
+            "An unavailable season restores the prior selection and data");
+        seasons.SelectedValue=14;
+        Check(stats.FilteredMatchups==null && Order().SequenceEqual([2,4,3]) && requests==1,"Current season restores its matrix and retains sorting");
+        var ranked = new SeasonMatchups(owner,14,previous,new(253,"",10,3),[new(1,"Raw",10,3)],
+            new() { [1]=[new(3,"Opponent",10,3)] }) {Mode=MatchupMode.Ranked};
+        archive.Profiles.SaveMatchups(ranked);
+        archive.Profiles.SaveMatchups(ranked with {Act=13,Rivals=new() { [1]=[new(4,"Opponent",10,3)] }});
+        modes.SelectedValue=MatchupMode.Ranked;
+        Check(stats.FilteredMatchups is {Act:14,Mode:MatchupMode.Ranked} && Order().SequenceEqual([3]) && requests==1,
+            "The current ACT can display just ranked matches");
+        seasons.SelectedValue=13;
+        Check(stats.FilteredMatchups is {Act:13,Mode:MatchupMode.Ranked} && Order().SequenceEqual([4]) && requests==1,
+            "Changing season keeps the selected mode");
+        modes.SelectedValue=MatchupMode.Casual;
+        Check(requests==2 && Equals(modes.SelectedValue,MatchupMode.Ranked) && Order().SequenceEqual([4]),
+            "A failed mode change retains the matching selection and rows");
+        modes.SelectedValue=MatchupMode.All;
+        Check(stats.FilteredMatchups is {Act:13,Mode:MatchupMode.All} && Order().SequenceEqual([2]),"All modes respects the selected ACT");
+        seasons.SelectedValue=14;
+        Check(stats.FilteredMatchups==null && Order().SequenceEqual([2,4,3]) && requests==2,"Resetting both filters restores the default data and sorting");
         var history=new HistoryView();history.Bind(archive);
         history.Reload(restore:new(){Outcome="胜",Character="RYU",SelectedReplay=battle.ReplayId});
         var longDirectory=@"C:\Games\"+new string('W',120)+@"\bin\";
@@ -65,6 +134,69 @@ internal static class LocalizationChecks
                 var character=culture switch {"ja"=>"リュウ","zh-Hans" or "zh-Hant"=>"隆",_=>"RYU"};
                 Check(history.Selected!.Character==character && ((HistoryView.CharacterChoice)((ComboBox)history.FindName("CharacterFilter")).SelectedItem).Name==character,"Rows and character filters share the official ID-based name mapping");
                 Check(((CharacterCard)((ListBox)scores.FindName("CharacterList")).SelectedItem).Name==character && requested==0,"Score cards localize without any data request");
+                stats.Reload(archive);
+                Check(((TextBlock)stats.FindName("RivalTitle")).Text==Localization.Format(Strings.StatsVs,character) &&
+                    Order().SequenceEqual([2,4,3]),$"Stats preserves the character and sorting in {culture}");
+                foreach(var section in new[] {1,2,0})
+                {
+                    ((ListBox)stats.FindName("Sections")).SelectedIndex=section;
+                    stats.Measure(new Size(1072,630));stats.Arrange(new Rect(0,0,1072,630));stats.UpdateLayout();
+                    Check(stats.DesiredSize.Width<=1072 && stats.DesiredSize.Height<=630,"Stats fits the minimum viewport in "+culture);
+                    if(section==1)
+                    {
+                        var trends=(ItemsControl)stats.FindName("Trends");
+                        Check(trends.Items.Count==2 && ((ItemsControl)stats.FindName("Summary")).Visibility==Visibility.Collapsed &&
+                            ((ItemsControl)stats.FindName("Columns")).Visibility==Visibility.Collapsed,"Battle trends contains only the first two CFN columns");
+                        var columns=Enumerable.Range(0,2).Select(i=>trends.ItemContainerGenerator.ContainerFromIndex(i)).ToArray();
+                        string[] Values(int index) => Descendants<TextBlock>(columns[index]).Where(t=>t.Name=="TrendValue" && t.ActualHeight>0).Select(t=>t.Text).ToArray();
+                        string Expected(int i) => Localization.Format(i switch {
+                            1 => Strings.StatsTime, >16 => Strings.StatsSeconds, _ => Strings.StatsTimes }, i/10d);
+                        // The final six Drive averages are paired across each comparison row.
+                        Check(Values(0).SequenceEqual(new[]{1,2,3,4,5,6,9,7,10,8,11}.Select(Expected)) &&
+                            Values(1).SequenceEqual(Enumerable.Range(12,7).Select(Expected)),"All 18 CFN averages keep their groups, order and units in "+culture);
+                        // Headers use separate runs for the subject and sample period.
+                        var labels=Descendants<TextBlock>(trends).Where(t=>t.ActualHeight>0 && t.Name!="GaugeName")
+                            .Select(t=>string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(run=>run.Text))).ToArray();
+                        var expectedLabels=new[] {
+                            Strings.StatsDrive, Strings.StatsParry, Strings.StatsImpact, Strings.StatsOverdrive, Strings.StatsRush,
+                            Strings.StatsCancel, Strings.StatsReversal, Strings.StatsDamage, Strings.StatsReversalHeader, Strings.StatsUses,
+                            Strings.StatsParryHeader, Strings.StatsParrySuccess, Strings.StatsThrowParry, Strings.StatsThrownParry, Strings.StatsPerfect,
+                            Strings.StatsImpactHeader, Strings.StatsImpactSelf, Strings.StatsImpactOpponent, Strings.StatsImpactCount,
+                            Strings.StatsReceived, Strings.StatsCounter, Strings.StatsCountered, Strings.StatsImpactReturn, Strings.StatsImpactTaken,
+                            Strings.StatsSuper, Strings.StatsSuperLv1, Strings.StatsSuperLv2, Strings.StatsSuperLv3, Strings.StatsCriticalArt,
+                            Strings.StatsStuns, Strings.StatsStun, Strings.StatsStunned, Strings.StatsThrows, Strings.StatsThrowCount,
+                            Strings.StatsThrown, Strings.StatsTech, Strings.StatsWall, Strings.StatsCorner, Strings.StatsCornered };
+                        Check(((TextBlock)stats.FindName("Scope")).Text==Strings.StatsRecent &&
+                            labels.Where(expectedLabels.Contains).SequenceEqual(expectedLabels),
+                            "Each CFN group, legend and average uses its own localized label in "+culture);
+                        var rings=Descendants<ItemsControl>(trends).Where(c=>c.Name=="GaugeArcs" && c.ActualHeight>0).ToArray();
+                        Check(rings.Select(p=>p.Items.Count).SequenceEqual([7,4]),"Both gauge rings render with CFN categories in "+culture);
+                        var drive=Descendants<System.Windows.Shapes.Path>(rings[0]).ToArray();
+                        var super=Descendants<System.Windows.Shapes.Path>(rings[1]).ToArray();
+                        Check(drive.Concat(super).All(s=>s.Fill==null && s.Stroke!=null && s.StrokeThickness==30),
+                            "The gauge arcs use CFN stroke width and leave the center empty");
+                        var pen=new Pen(drive[0].Stroke,drive[0].StrokeThickness);
+                        Check(drive.Count(s=>s.Data!=null)==2 && drive[0].Data.StrokeContains(pen,new Point(280,150)) &&
+                            drive[1].Data.StrokeContains(pen,new Point(58,58)) &&
+                            Math.Abs(drive.Sum(s=>s.Data?.GetWidenedPathGeometry(pen).GetArea()??0)-Math.Tau*130*30)<150,
+                            "Rounded rates fill the ring clockwise from noon without drawing absent or zero shares");
+                        Check(AutomationProperties.GetName(drive[0])==$"{Strings.StatsParry}  {74.99:F2}%" &&
+                            drive[2].ToolTip?.ToString()==$"{Strings.StatsOverdrive}  {0:F2}%" && drive[3].ToolTip?.ToString()==$"{Strings.StatsRush}  —",
+                            "Gauge labels distinguish original percentages, zero and missing data in "+culture);
+                        Check(super.Count(s=>s.Data!=null)==1 && super[2].Data is EllipseGeometry { RadiusX:130, RadiusY:130 } &&
+                            !super[2].Data.StrokeContains(pen,new Point(150,150)),"A single 100% share forms a hollow ring");
+                        var charts=Descendants<StatsGauge>(trends).ToArray();
+                        var legend=(ListBox)charts[0].FindName("Legend");
+                        var center=(TextBlock)charts[0].FindName("GaugeValue");
+                        Check(charts.Length==2 && Math.Abs(charts[0].ActualHeight-charts[1].ActualHeight)<1 &&
+                            legend.SelectedIndex==0 && ((ListBox)charts[1].FindName("Legend")).SelectedIndex==2,
+                            "The charts align and independently highlight their largest share in "+culture);
+                        drive[1].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseEnterEvent});
+                        Check(legend.SelectedIndex==1 && center.Text==$"{25:F2}%","Hovering an arc updates the legend and center value");
+                        charts[0].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseLeaveEvent});
+                        Check(legend.SelectedIndex==0 && center.Text==$"{74.99:F2}%","Leaving the ring restores its leading share");
+                    }
+                }
                 language.SelectedValue=culture;
                 var draft=(ConnectionSettings)typeof(SettingsWindow).GetMethod("Draft",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(settings,[true])!;
                 Check(draft.Language==culture,"Settings draft stores the language code, not its translated label");

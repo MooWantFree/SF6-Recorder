@@ -16,6 +16,7 @@ Localization.Apply("zh");
 var assertions = PersistenceRecoveryChecks.Run() + ScoreProjectionChecks.Run() + ScoreSettlementChecks.Run() + await RefreshWorkflowChecks.Run();
 assertions += await PlayerRefreshChecks.Run();
 assertions += QuickLaunchChecks.Run();
+assertions += PlayStatsChecks.Run();
 void Check(bool condition, string description)
 {
     if (!condition) throw new Exception(description);

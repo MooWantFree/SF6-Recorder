@@ -1400,4 +1400,83 @@ The saved sign-in will be removed from this device. Local match records will be 
   <data name="QuickLaunchGameName" xml:space="preserve"><value>SF6</value></data>
   <data name="QuickLaunchAcceleratorName" xml:space="preserve"><value>Accelerator</value></data>
   <data name="QuickLaunchHint" xml:space="preserve"><value>A shortcut to launch the selected program appears in the upper-right corner of the app.</value></data>
+  <data name="StatsTab" xml:space="preserve"><value>Stats</value></data>
+  <data name="StatsMatchups" xml:space="preserve"><value>Matchups</value></data>
+  <data name="StatsTrends" xml:space="preserve"><value>Battle trends</value></data>
+  <data name="StatsLifetime" xml:space="preserve"><value>Lifetime</value></data>
+  <data name="StatsModes" xml:space="preserve"><value>All modes</value></data>
+  <data name="StatsAscending" xml:space="preserve"><value>Ascending</value></data>
+  <data name="StatsDescending" xml:space="preserve"><value>Descending</value></data>
+  <data name="StatsRecent" xml:space="preserve"><value>Trends (past 100 battles)</value></data>
+  <data name="StatsCareer" xml:space="preserve"><value>All ACTs</value></data>
+  <data name="StatsEmpty" xml:space="preserve"><value>Refresh to load this player’s stats.</value></data>
+  <data name="StatsGames" xml:space="preserve"><value>Matches</value></data>
+  <data name="StatsRate" xml:space="preserve"><value>Win rate</value></data>
+  <data name="StatsUsed" xml:space="preserve"><value>Characters played</value></data>
+  <data name="StatsVs" xml:space="preserve"><value>{0} matchups</value></data>
+  <data name="StatsNoRivals" xml:space="preserve"><value>No matching opponents</value></data>
+  <data name="StatsDrive" xml:space="preserve"><value>Drive Gauge Usage (Average Over Last 100 Matches)</value></data>
+  <data name="StatsSuper" xml:space="preserve"><value>SA Gauge Usage (Average Over Last 100 Matches)</value></data>
+  <data name="StatsParry" xml:space="preserve"><value>Drive Parry</value></data>
+  <data name="StatsImpact" xml:space="preserve"><value>Drive Impact</value></data>
+  <data name="StatsOverdrive" xml:space="preserve"><value>Overdrive Arts</value></data>
+  <data name="StatsRush" xml:space="preserve"><value>Parry Drive Rush</value></data>
+  <data name="StatsCancel" xml:space="preserve"><value>Cancel Drive Rush</value></data>
+  <data name="StatsReversal" xml:space="preserve"><value>Drive Reversal</value></data>
+  <data name="StatsDamage" xml:space="preserve"><value>Damage</value></data>
+  <data name="StatsPerfect" xml:space="preserve"><value>Perfect Parries</value></data>
+  <data name="StatsThrowParry" xml:space="preserve"><value>Opponent's Drive Parries Thrown</value></data>
+  <data name="StatsThrownParry" xml:space="preserve"><value>Your Drive Parries Thrown</value></data>
+  <data name="StatsParryHeader" xml:space="preserve"><value>Drive Parries (Average Over Last 100 Matches)</value></data>
+  <data name="StatsParrySuccess" xml:space="preserve"><value>Successful Uses</value></data>
+  <data name="StatsImpactHeader" xml:space="preserve"><value>Drive Impacts (Average Over Last 100 Matches)</value></data>
+  <data name="StatsImpactCount" xml:space="preserve"><value>Performed</value></data>
+  <data name="StatsReversalHeader" xml:space="preserve"><value>Drive Reversals (Average Over Last 100 Matches)</value></data>
+  <data name="StatsSuperLv1" xml:space="preserve"><value>Lv 1</value></data>
+  <data name="StatsSuperLv2" xml:space="preserve"><value>Lv 2</value></data>
+  <data name="StatsSuperLv3" xml:space="preserve"><value>Lv 3</value></data>
+  <data name="StatsThrowCount" xml:space="preserve"><value>Times Landed</value></data>
+  <data name="StatsSecond" xml:space="preserve"><value>{0} second</value></data>
+  <data name="StatsTime" xml:space="preserve"><value>{0} time</value></data>
+  <data name="StatsReceived" xml:space="preserve"><value>Received</value></data>
+  <data name="StatsCounter" xml:space="preserve"><value>Punish Counters Landed</value></data>
+  <data name="StatsCountered" xml:space="preserve"><value>Times Hit by Punish Counters</value></data>
+  <data name="StatsImpactReturn" xml:space="preserve"><value>Opponent Drive Impacts Countered With Own</value></data>
+  <data name="StatsImpactTaken" xml:space="preserve"><value>Countered By Opponent's Drive Impact</value></data>
+  <data name="StatsThrows" xml:space="preserve"><value>Throws (Average Over Last 100 Matches)</value></data>
+  <data name="StatsThrown" xml:space="preserve"><value>Times Hit By</value></data>
+  <data name="StatsTech" xml:space="preserve"><value>Throw Escapes</value></data>
+  <data name="StatsCorner" xml:space="preserve"><value>Time Spent Cornering Opponents</value></data>
+  <data name="StatsCornered" xml:space="preserve"><value>Time Spent Being Cornered</value></data>
+  <data name="StatsStun" xml:space="preserve"><value>Stuns Inflicted</value></data>
+  <data name="StatsStunned" xml:space="preserve"><value>Times Stunned</value></data>
+  <data name="StatsSeconds" xml:space="preserve"><value>{0} seconds</value></data>
+  <data name="StatsPlayTime" xml:space="preserve"><value>Play time</value></data>
+  <data name="StatsDuration" xml:space="preserve"><value>{0}h {1}m</value></data>
+  <data name="StatsShortTime" xml:space="preserve"><value>{0}m {1}s</value></data>
+  <data name="StatsTour" xml:space="preserve"><value>World Tour</value></data>
+  <data name="StatsOffline" xml:space="preserve"><value>Offline matches</value></data>
+  <data name="StatsArcade" xml:space="preserve"><value>Arcade</value></data>
+  <data name="StatsTraining" xml:space="preserve"><value>Training</value></data>
+  <data name="StatsExtreme" xml:space="preserve"><value>Extreme Battle</value></data>
+  <data name="StatsAvatar" xml:space="preserve"><value>Avatar Room</value></data>
+  <data name="StatsPoints" xml:space="preserve"><value>Kudos</value></data>
+  <data name="StatsGround" xml:space="preserve"><value>Fighting Ground</value></data>
+  <data name="StatsCheers" xml:space="preserve"><value>Likes</value></data>
+  <data name="StatsPlayerLikes" xml:space="preserve"><value>Player</value></data>
+  <data name="StatsBattleLikes" xml:space="preserve"><value>Battles / spectating</value></data>
+  <data name="StatsChallenges" xml:space="preserve"><value>Challenges completed</value></data>
+  <data name="StatsAchievements" xml:space="preserve"><value>Achievements</value></data>
+  <data name="StatsAiRank" xml:space="preserve"><value>V-Rival peak rank</value></data>
+  <data name="StatsAiWins" xml:space="preserve"><value>V-Rival challenges</value></data>
+  <data name="StatsLifetimeGames" xml:space="preserve"><value>Lifetime matches</value></data>
+  <data name="StatsNavigation" xml:space="preserve"><value>{0} · Stats</value></data>
+  <data name="StatsOwn" xml:space="preserve"><value>My stats</value></data>
+  <data name="StatsUses" xml:space="preserve"><value>Times Used</value></data>
+  <data name="StatsStuns" xml:space="preserve"><value>Stuns (Average Over Last 100 Matches)</value></data>
+  <data name="StatsImpactSelf" xml:space="preserve"><value>[Used by self]</value></data>
+  <data name="StatsImpactOpponent" xml:space="preserve"><value>[Used by opponent]</value></data>
+  <data name="StatsWall" xml:space="preserve"><value>Corner Pressure (Average Over Last 100 Matches)</value></data>
+  <data name="StatsCriticalArt" xml:space="preserve"><value>CA</value></data>
+  <data name="StatsTimes" xml:space="preserve"><value>{0} times</value></data>
 </root>
