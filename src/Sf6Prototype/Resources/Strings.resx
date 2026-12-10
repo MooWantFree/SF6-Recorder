@@ -1298,6 +1298,17 @@ The saved sign-in will be removed from this device. Local match records will be 
   <data name="SessionBaseline" xml:space="preserve"><value>Score before the first match</value></data>
   <data name="CollapseRecentMatches" xml:space="preserve"><value>Collapse recent matches</value></data>
   <data name="ExpandRecentMatches" xml:space="preserve"><value>Expand recent matches</value></data>
+  <data name="UpdateSourceLabel" xml:space="preserve"><value>Update source</value></data>
+  <data name="UpdateAutomatic" xml:space="preserve"><value>Automatic (GitHub first)</value></data>
+  <data name="UpdateGitHubOnly" xml:space="preserve"><value>GitHub only</value></data>
+  <data name="UpdateMirrorsOnly" xml:space="preserve"><value>Mirrors only</value></data>
+  <data name="EditUpdateMirrors" xml:space="preserve"><value>Edit mirrors</value></data>
+  <data name="UpdateMirrorsLabel" xml:space="preserve"><value>Mirror addresses</value></data>
+  <data name="ResetUpdateMirrors" xml:space="preserve"><value>Restore defaults</value></data>
+  <data name="UpdateSourceHelp" xml:space="preserve"><value>Automatic tries GitHub first and switches to faster mirrors if needed.</value></data>
+  <data name="UpdateMirrorsHelp" xml:space="preserve"><value>One domain or HTTPS prefix per line. Mirrors only requires two distinct hosts for verification.</value></data>
+  <data name="InvalidUpdateMirror" xml:space="preserve"><value>Enter one valid mirror domain or HTTPS prefix per line.</value></data>
+  <data name="NeedUpdateMirrors" xml:space="preserve"><value>Mirrors only needs two distinct mirror hosts to verify updates.</value></data>
   <data name="CheckUpdates" xml:space="preserve"><value>Check updates</value></data>
   <data name="CheckForUpdatesOnStartup" xml:space="preserve"><value>Check for updates on startup</value></data>
   <data name="UpdateLater" xml:space="preserve"><value>Remind me in 5 days</value></data>

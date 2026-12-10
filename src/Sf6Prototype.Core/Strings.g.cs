@@ -118,6 +118,7 @@ public static class Strings
     public static string DurationShortMinutesSeconds => Localization.Get(nameof(DurationShortMinutesSeconds));
     public static string DurationShortSeconds => Localization.Get(nameof(DurationShortSeconds));
     public static string EditMatchTags => Localization.Get(nameof(EditMatchTags));
+    public static string EditUpdateMirrors => Localization.Get(nameof(EditUpdateMirrors));
     public static string ElapsedDuration => Localization.Get(nameof(ElapsedDuration));
     public static string EnableGreenScreen => Localization.Get(nameof(EnableGreenScreen));
     public static string EndOfRecords => Localization.Get(nameof(EndOfRecords));
@@ -182,6 +183,7 @@ public static class Strings
     public static string InvalidReplayJson => Localization.Get(nameof(InvalidReplayJson));
     public static string InvalidSeasonFilter => Localization.Get(nameof(InvalidSeasonFilter));
     public static string InvalidTagName => Localization.Get(nameof(InvalidTagName));
+    public static string InvalidUpdateMirror => Localization.Get(nameof(InvalidUpdateMirror));
     public static string InvalidUserCode => Localization.Get(nameof(InvalidUserCode));
     public static string LanguageLabel => Localization.Get(nameof(LanguageLabel));
     public static string LanguageSaveFailed => Localization.Get(nameof(LanguageSaveFailed));
@@ -233,6 +235,7 @@ public static class Strings
     public static string Mode => Localization.Get(nameof(Mode));
     public static string MrSettlementUnknown => Localization.Get(nameof(MrSettlementUnknown));
     public static string MyRecords => Localization.Get(nameof(MyRecords));
+    public static string NeedUpdateMirrors => Localization.Get(nameof(NeedUpdateMirrors));
     public static string NewMatchesCount => Localization.Get(nameof(NewMatchesCount));
     public static string NextMonth => Localization.Get(nameof(NextMonth));
     public static string NextRequestIn => Localization.Get(nameof(NextRequestIn));
@@ -404,6 +407,7 @@ public static class Strings
     public static string ReplayFormatChanged => Localization.Get(nameof(ReplayFormatChanged));
     public static string ReplayStructureChanged => Localization.Get(nameof(ReplayStructureChanged));
     public static string RequestTimedOut => Localization.Get(nameof(RequestTimedOut));
+    public static string ResetUpdateMirrors => Localization.Get(nameof(ResetUpdateMirrors));
     public static string ResponseRetrying => Localization.Get(nameof(ResponseRetrying));
     public static string Restore => Localization.Get(nameof(Restore));
     public static string Result => Localization.Get(nameof(Result));
@@ -589,16 +593,23 @@ public static class Strings
     public static string UnknownRoundResult => Localization.Get(nameof(UnknownRoundResult));
     public static string UnknownSummarySuffix => Localization.Get(nameof(UnknownSummarySuffix));
     public static string UnpinOverlay => Localization.Get(nameof(UnpinOverlay));
+    public static string UpdateAutomatic => Localization.Get(nameof(UpdateAutomatic));
     public static string UpdateAvailable => Localization.Get(nameof(UpdateAvailable));
     public static string UpdateCancelled => Localization.Get(nameof(UpdateCancelled));
     public static string UpdateCheckFailed => Localization.Get(nameof(UpdateCheckFailed));
     public static string UpdateCheckRateLimited => Localization.Get(nameof(UpdateCheckRateLimited));
     public static string UpdatedAtPrefix => Localization.Get(nameof(UpdatedAtPrefix));
     public static string UpdateFailed => Localization.Get(nameof(UpdateFailed));
+    public static string UpdateGitHubOnly => Localization.Get(nameof(UpdateGitHubOnly));
     public static string UpdateInstallFailed => Localization.Get(nameof(UpdateInstallFailed));
     public static string UpdateLater => Localization.Get(nameof(UpdateLater));
+    public static string UpdateMirrorsHelp => Localization.Get(nameof(UpdateMirrorsHelp));
+    public static string UpdateMirrorsLabel => Localization.Get(nameof(UpdateMirrorsLabel));
+    public static string UpdateMirrorsOnly => Localization.Get(nameof(UpdateMirrorsOnly));
     public static string UpdatePortableRequired => Localization.Get(nameof(UpdatePortableRequired));
     public static string UpdateReminderSaveFailed => Localization.Get(nameof(UpdateReminderSaveFailed));
+    public static string UpdateSourceHelp => Localization.Get(nameof(UpdateSourceHelp));
+    public static string UpdateSourceLabel => Localization.Get(nameof(UpdateSourceLabel));
     public static string UpdatingCharacterProfiles => Localization.Get(nameof(UpdatingCharacterProfiles));
     public static string UpdatingProfilesProgress => Localization.Get(nameof(UpdatingProfilesProgress));
     public static string UseProxy => Localization.Get(nameof(UseProxy));

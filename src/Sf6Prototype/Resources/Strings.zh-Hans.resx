@@ -1298,6 +1298,17 @@
   <data name="SessionBaseline" xml:space="preserve"><value>首场赛前分数</value></data>
   <data name="CollapseRecentMatches" xml:space="preserve"><value>折叠最近比赛</value></data>
   <data name="ExpandRecentMatches" xml:space="preserve"><value>展开最近比赛</value></data>
+  <data name="UpdateSourceLabel" xml:space="preserve"><value>更新源</value></data>
+  <data name="UpdateAutomatic" xml:space="preserve"><value>自动选择（优先 GitHub）</value></data>
+  <data name="UpdateGitHubOnly" xml:space="preserve"><value>仅 GitHub</value></data>
+  <data name="UpdateMirrorsOnly" xml:space="preserve"><value>仅镜像</value></data>
+  <data name="EditUpdateMirrors" xml:space="preserve"><value>编辑镜像</value></data>
+  <data name="UpdateMirrorsLabel" xml:space="preserve"><value>镜像地址</value></data>
+  <data name="ResetUpdateMirrors" xml:space="preserve"><value>恢复默认</value></data>
+  <data name="UpdateSourceHelp" xml:space="preserve"><value>自动选择会先请求 GitHub，在访问失败或速度过慢时尝试更快的镜像。</value></data>
+  <data name="UpdateMirrorsHelp" xml:space="preserve"><value>每行一个地址。仅镜像模式需至少两个不同域名。</value></data>
+  <data name="InvalidUpdateMirror" xml:space="preserve"><value>请每行填写一个有效的镜像域名或 HTTPS 前缀。</value></data>
+  <data name="NeedUpdateMirrors" xml:space="preserve"><value>仅镜像模式需要至少两个不同的镜像域名来校验更新。</value></data>
   <data name="CheckUpdates" xml:space="preserve"><value>检查更新</value></data>
   <data name="CheckForUpdatesOnStartup" xml:space="preserve"><value>启动时检查更新</value></data>
   <data name="UpdateLater" xml:space="preserve"><value>5 天后提醒</value></data>

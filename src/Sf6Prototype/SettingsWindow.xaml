@@ -318,13 +318,33 @@
 
         <StackPanel x:Name="AboutPage" Visibility="Hidden">
           <Border Style="{StaticResource Card}">
-            <Grid Margin="16,12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Grid Margin="16,12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/></Grid.ColumnDefinitions>
               <TextBlock Text="{DynamicResource I18n.CurrentVersion}" VerticalAlignment="Center"/>
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock x:Name="VersionText" Text="{x:Static core:GitHubUpdates.VersionLabel}" Style="{StaticResource Number}" Foreground="{StaticResource Ink2}" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{DynamicResource I18n.CurrentVersion}" AutomationProperties.Name="{DynamicResource I18n.CurrentVersion}"/>
                 <Button x:Name="GitHubButton" Content="GitHub ↗" Style="{StaticResource GhostButton}" Padding="6,6" Click="GitHub_Click" ToolTip="{x:Static core:GitHubUpdates.RepositoryUrl}" AutomationProperties.Name="{DynamicResource I18n.OpenGitHub}"/>
               </StackPanel>
-              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,0">
+              <TextBlock Grid.Row="1" Text="{DynamicResource I18n.UpdateSourceLabel}" VerticalAlignment="Center" Margin="0,8,0,0"/>
+              <ComboBox x:Name="UpdateSourceBox" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" SelectedValuePath="Tag"
+                        IsEnabled="{Binding IsEnabled,ElementName=CheckUpdatesButton}"
+                        ToolTip="{DynamicResource I18n.UpdateSourceHelp}" AutomationProperties.Name="{DynamicResource I18n.UpdateSourceLabel}">
+                <ComboBoxItem Tag="{x:Static core:UpdateSource.Automatic}" Content="{DynamicResource I18n.UpdateAutomatic}"/>
+                <ComboBoxItem Tag="{x:Static core:UpdateSource.GitHub}" Content="{DynamicResource I18n.UpdateGitHubOnly}"/>
+                <ComboBoxItem Tag="{x:Static core:UpdateSource.Mirrors}" Content="{DynamicResource I18n.UpdateMirrorsOnly}"/>
+              </ComboBox>
+              <Expander x:Name="UpdateMirrorEditor" Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" Style="{StaticResource OverlayDisclosure}"
+                        Header="{DynamicResource I18n.EditUpdateMirrors}" IsExpanded="False" IsEnabled="{Binding IsEnabled,ElementName=UpdateSourceBox}">
+                <StackPanel>
+                  <TextBox x:Name="UpdateMirrorsBox" AcceptsReturn="True" Height="78" VerticalScrollBarVisibility="Auto"
+                           AutomationProperties.Name="{DynamicResource I18n.UpdateMirrorsLabel}" ToolTip="{DynamicResource I18n.UpdateMirrorsHelp}"/>
+                  <DockPanel Margin="0,4,0,0">
+                    <Button DockPanel.Dock="Right" Margin="8,0,-6,0" Padding="6,4" Style="{StaticResource GhostButton}" Foreground="{StaticResource AccentText}"
+                            Content="{DynamicResource I18n.ResetUpdateMirrors}" Click="ResetUpdateMirrors_Click"/>
+                    <TextBlock Text="{DynamicResource I18n.UpdateMirrorsHelp}" Foreground="{StaticResource Ink3}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </DockPanel>
+                </StackPanel>
+              </Expander>
+              <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,12,0,0">
                 <Button x:Name="CheckUpdatesButton" Content="{DynamicResource I18n.CheckUpdates}" Click="CheckUpdates_Click"/>
                 <Border>
                   <Border.Style><Style TargetType="Border"><Style.Triggers>
@@ -335,7 +355,7 @@
                   <Button x:Name="InstallUpdateButton" Content="{DynamicResource I18n.InstallUpdate}" Click="InstallUpdate_Click" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Visibility="Collapsed" ToolTip="{DynamicResource I18n.InstallUpdateHelp}"/>
                 </Border>
               </StackPanel>
-              <Border Grid.Row="2" Grid.ColumnSpan="2" BorderBrush="{StaticResource LineSubtle}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
+              <Border Grid.Row="4" Grid.ColumnSpan="2" BorderBrush="{StaticResource LineSubtle}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
                 <Grid MinHeight="30"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <TextBlock Text="{DynamicResource I18n.CheckForUpdatesOnStartup}" VerticalAlignment="Center"/>
                   <CheckBox x:Name="StartupUpdateEnabled" Grid.Column="1" Style="{StaticResource Switch}" AutomationProperties.Name="{DynamicResource I18n.CheckForUpdatesOnStartup}"/>

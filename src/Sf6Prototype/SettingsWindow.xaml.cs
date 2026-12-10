@@ -46,6 +46,8 @@ public partial class SettingsWindow : ChromeWindow
         UpdateReleaseButton();
         ProxyEnabled.IsChecked = current.UseProxy; ProxyAddressBox.Text = current.ProxyAddress;
         StartupUpdateEnabled.IsChecked = current.CheckForUpdatesOnStartup;
+        UpdateSourceBox.SelectedValue = current.UpdateSource;
+        UpdateMirrorsBox.Text = current.UpdateMirrors.ReplaceLineEndings();
         InitializeOverlay(current);
         InitializeQuickLaunch(current.QuickLaunch);
         ReminderSecondsBox.Text=current.RefreshReminderSeconds.ToString(CultureInfo.InvariantCulture);
@@ -95,6 +97,8 @@ public partial class SettingsWindow : ChromeWindow
     /// <summary>The page holding the first value that would make saving fail.</summary>
     private FrameworkElement? InvalidPage()
     {
+        try { UpdateSettings(_current).ValidateUpdateSources(); }
+        catch (ArgumentException) { return AboutPage; }
         if (LaunchNeedsAccelerator) return GeneralPage;
         if (!ValidOverlayLimit()) { TrendTab.IsSelected = true; return OverlayPage; }
         try
@@ -187,7 +191,7 @@ public partial class SettingsWindow : ChromeWindow
     {
         if (!CheckUpdatesButton.IsEnabled) return;
         ConnectionSettings settings;
-        try { settings = Draft(includeIntervals:false); }
+        try { settings = Draft(includeIntervals:false); ValidateUpdateSources(settings); }
         catch (ArgumentException ex) { UpdateToast.Show(ex.Message,true); return; }
         await CheckForUpdatesAsync(() => GitHubUpdates.CheckAsync(settings,_closing.Token));
     }
@@ -243,7 +247,7 @@ public partial class SettingsWindow : ChromeWindow
         AvailableUpdateNotice.Dismiss();
         ShowCategory(AboutPage);
         ConnectionSettings settings;
-        try {settings=Draft(includeIntervals:false);}
+        try {settings=Draft(includeIntervals:false); ValidateUpdateSources(settings);}
         catch(ArgumentException ex) {UpdateToast.Show(ex.Message,true);return;}
         using var cancellation=CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         _updateCancellation=cancellation;
@@ -284,11 +288,27 @@ public partial class SettingsWindow : ChromeWindow
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         { UpdateToast.Show(Strings.OpenWebPageFailed,true); }
     }
+    private void ResetUpdateMirrors_Click(object sender, RoutedEventArgs e) =>
+        UpdateMirrorsBox.Text = ConnectionSettings.DefaultUpdateMirrors.ReplaceLineEndings();
+    private void ValidateUpdateSources(ConnectionSettings settings)
+    {
+        try { settings.ValidateUpdateSources(); }
+        catch (ArgumentException)
+        {
+            UpdateMirrorEditor.IsExpanded = true;
+            throw;
+        }
+    }
+    private ConnectionSettings UpdateSettings(ConnectionSettings settings) => settings with
+    {
+        UpdateSource = UpdateSourceBox.SelectedValue is UpdateSource source ? source : UpdateSource.Automatic,
+        UpdateMirrors = UpdateMirrorsBox.Text.Trim().ReplaceLineEndings("\n")
+    };
     private ConnectionSettings Draft(bool includeIntervals=true)
     {
         if (includeIntervals && LaunchNeedsAccelerator) throw new ArgumentException(Strings.QuickLaunchChooseAccelerator);
         if (includeIntervals && !ValidOverlayLimit()) throw new ArgumentException(Strings.OverlayLimitError);
-        var settings = OverlayAppearance(_current) with { UseProxy = ProxyEnabled.IsChecked == true, ProxyAddress = ProxyAddressBox.Text.Trim(),
+        var settings = UpdateSettings(OverlayAppearance(_current)) with { UseProxy = ProxyEnabled.IsChecked == true, ProxyAddress = ProxyAddressBox.Text.Trim(),
             WindowCloseAction=(CloseAction)CloseActionBox.SelectedIndex, QuickLaunch=_launchDraft,
             OpenOverlayOnStartup=OverlayStartup.IsChecked==true,
             CheckForUpdatesOnStartup=StartupUpdateEnabled.IsChecked==true,
@@ -301,6 +321,7 @@ public partial class SettingsWindow : ChromeWindow
             RefreshReminderSeconds=includeIntervals ? ConnectionSettings.ParseReminderSeconds(ReminderSecondsBox.Text) : _current.RefreshReminderSeconds,
             ApiIntervalSeconds=includeIntervals ? ConnectionSettings.ParseApiIntervalSeconds(ApiIntervalBox.Text) : _current.ApiIntervalSeconds,
             AutoRefreshSeconds=includeIntervals ? ConnectionSettings.ParseAutoRefreshSeconds(AutoRefreshSecondsBox.Text) : _current.AutoRefreshSeconds };
+        if (includeIntervals) ValidateUpdateSources(settings);
         if (settings.UseProxy) settings.ValidateProxy(); return settings;
     }
     private void ReminderSeconds_Changed(object sender,TextChangedEventArgs e) => MatchPreset(ReminderSecondsBox,ReminderPresets);

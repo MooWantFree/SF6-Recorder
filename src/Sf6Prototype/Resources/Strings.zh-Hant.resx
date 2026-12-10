@@ -1298,6 +1298,17 @@
   <data name="SessionBaseline" xml:space="preserve"><value>首場賽前分數</value></data>
   <data name="CollapseRecentMatches" xml:space="preserve"><value>摺疊最近比賽</value></data>
   <data name="ExpandRecentMatches" xml:space="preserve"><value>展開最近比賽</value></data>
+  <data name="UpdateSourceLabel" xml:space="preserve"><value>更新來源</value></data>
+  <data name="UpdateAutomatic" xml:space="preserve"><value>自動選擇（優先使用 GitHub）</value></data>
+  <data name="UpdateGitHubOnly" xml:space="preserve"><value>僅 GitHub</value></data>
+  <data name="UpdateMirrorsOnly" xml:space="preserve"><value>僅鏡像</value></data>
+  <data name="EditUpdateMirrors" xml:space="preserve"><value>編輯鏡像</value></data>
+  <data name="UpdateMirrorsLabel" xml:space="preserve"><value>鏡像網址</value></data>
+  <data name="ResetUpdateMirrors" xml:space="preserve"><value>還原預設值</value></data>
+  <data name="UpdateSourceHelp" xml:space="preserve"><value>自動選擇會優先使用 GitHub，連線失敗或速度過慢時改用較快的鏡像。</value></data>
+  <data name="UpdateMirrorsHelp" xml:space="preserve"><value>每行一個網址。僅鏡像模式需至少兩個不同網域。</value></data>
+  <data name="InvalidUpdateMirror" xml:space="preserve"><value>請每行輸入一個有效的鏡像網域或 HTTPS 前綴。</value></data>
+  <data name="NeedUpdateMirrors" xml:space="preserve"><value>僅鏡像模式需要至少兩個不同的鏡像網域來驗證更新。</value></data>
   <data name="CheckUpdates" xml:space="preserve"><value>檢查更新</value></data>
   <data name="CheckForUpdatesOnStartup" xml:space="preserve"><value>啟動時檢查更新</value></data>
   <data name="UpdateLater" xml:space="preserve"><value>5 天後提醒</value></data>

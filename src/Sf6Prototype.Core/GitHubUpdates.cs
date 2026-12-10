@@ -33,32 +33,35 @@ public static class GitHubUpdates
     public static Version CurrentVersion { get; } = Version.Parse((Assembly.GetEntryAssembly() ?? typeof(GitHubUpdates).Assembly)
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0]);
     public static string VersionLabel => $"v{CurrentVersion.ToString(3)}";
-
     public static HttpClient CreateClient(ConnectionSettings settings)
     {
         var handler = settings.CreateHandler();
-        handler.AllowAutoRedirect = true; handler.MaxAutomaticRedirections = 5;
-        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        handler.AllowAutoRedirect = settings.UpdateSource != UpdateSource.Mirrors; handler.MaxAutomaticRedirections = 5;
+        var client = new HttpClient(settings.UpdateSource == UpdateSource.Mirrors ? new MirrorRedirectHandler(handler) : handler)
+            { Timeout = Timeout.InfiniteTimeSpan };
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"SF6-Recorder/{CurrentVersion.ToString(3)}");
         return client;
     }
     public static async Task<UpdateCheckResult> CheckAsync(ConnectionSettings settings, CancellationToken token)
     {
         using var client = CreateClient(settings);
-        return await CheckAsync(client, VelopackLocator.Current, token).ConfigureAwait(false);
+        return await CheckAsync(client, VelopackLocator.Current, token, settings).ConfigureAwait(false);
     }
-    public static async Task<UpdateCheckResult> CheckAsync(HttpClient client, IVelopackLocator locator, CancellationToken token)
+    public static async Task<UpdateCheckResult> CheckAsync(HttpClient client, IVelopackLocator locator, CancellationToken token,
+        ConnectionSettings? settings = null)
     {
         if (locator.CurrentlyInstalledVersion == null) return new(UpdateStatus.NotInstalled);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        var source = new GitHubReleaseSource(client, timeout.Token, channel: locator.Channel ?? SelfContainedChannel);
+        timeout.CancelAfter(TimeSpan.FromSeconds(settings?.UpdateSource == UpdateSource.GitHub ? 20 : 45));
+        var source = new GitHubReleaseSource(client, timeout.Token, channel: locator.Channel ?? SelfContainedChannel, settings: settings);
         var manager = new UpdateManager(source, locator: locator);
         try
         {
             var update = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
             timeout.Token.ThrowIfCancellationRequested();
             if (update == null) return new(UpdateStatus.UpToDate);
+            if (source.IsMirrored)
+                await source.ConfirmPackageAsync(update.TargetFullRelease).ConfigureAwait(false);
             return new(UpdateStatus.Available, new(Version.Parse(update.TargetFullRelease.Version.ToString().Split('+')[0]),
                 source.ReleasePage!, source.Tag!, update, source.Channel));
         }
@@ -67,9 +70,10 @@ public static class GitHubUpdates
     public static async Task DownloadAsync(UpdateRelease release, ConnectionSettings settings, IProgress<int> progress, CancellationToken token)
     {
         using var client = CreateClient(settings);
-        await DownloadAsync(client,release,VelopackLocator.Current,progress,token).ConfigureAwait(false);
+        await DownloadAsync(client,release,VelopackLocator.Current,progress,token,settings).ConfigureAwait(false);
     }
-    public static async Task DownloadAsync(HttpClient client, UpdateRelease release, IVelopackLocator locator, IProgress<int> progress, CancellationToken token)
+    public static async Task DownloadAsync(HttpClient client, UpdateRelease release, IVelopackLocator locator, IProgress<int> progress,
+        CancellationToken token, ConnectionSettings? settings = null)
     {
         ValidateRelease(release, locator);
         var cached=Path.Combine(locator.PackagesDir!,release.Package.TargetFullRelease.FileName);
@@ -78,7 +82,7 @@ public static class GitHubUpdates
             try {await VerifyAsync(release,locator,token).ConfigureAwait(false);progress.Report(100);return;}
             catch(InvalidDataException) {File.Delete(cached);}
         }
-        var source = new GitHubReleaseSource(client, token, release.Tag, release.Channel);
+        var source = new GitHubReleaseSource(client, token, release.Tag, release.Channel, settings);
         var manager = new UpdateManager(source, locator: locator);
         await manager.DownloadUpdatesAsync(release.Package, progress.Report, token).ConfigureAwait(false);
         // Cached packages must be hashed too before starting an updater.

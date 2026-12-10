@@ -30,17 +30,42 @@ internal static class UpdateUiChecks
         {
             available.SetValue(null, null); refreshButton.Invoke(window, null);
             var startupSwitch = (CheckBox)window.FindName("StartupUpdateEnabled");
+            var sources = (ComboBox)window.FindName("UpdateSourceBox");
+            Check(sources.Items.Count == 3 && sources.SelectedValue is UpdateSource.Automatic, "Settings offer three modes with automatic selection by default");
+            var mirrors = (TextBox)window.FindName("UpdateMirrorsBox");
+            var editor = (Expander)window.FindName("UpdateMirrorEditor");
+            Check(!editor.IsExpanded, "The mirror editor starts collapsed");
+            Check(mirrors.Text.ReplaceLineEndings("\n") == ConnectionSettings.DefaultUpdateMirrors, "The three default mirror addresses are editable");
+            sources.SelectedValue = UpdateSource.Mirrors;
+            Check(!editor.IsExpanded, "Switching to mirrors only does not open the editor");
+            editor.IsExpanded = true;
+            window.ShowCategory((FrameworkElement)window.FindName("AboutPage"));
+            var settingsSurface = (FrameworkElement)window.Content;
+            settingsSurface.Measure(new Size(window.Width-16, double.PositiveInfinity));
+            settingsSurface.Arrange(new Rect(settingsSurface.DesiredSize));
+            settingsSurface.UpdateLayout();
+            Check(mirrors.ActualHeight > 0, "Expanding the mirror editor reveals the address field");
+            mirrors.Text = "a.test\r\nb.test";
+            editor.IsExpanded = false;
             Check(startupSwitch.IsChecked == true, "The startup update switch defaults to on");
             startupSwitch.IsChecked = false;
             var draft = (ConnectionSettings)typeof(SettingsWindow).GetMethod("Draft", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, [true])!;
             var optedOut = new SettingsWindow(null!, draft);
+            Check(!((Expander)optedOut.FindName("UpdateMirrorEditor")).IsExpanded, "The mirror editor stays closed when settings reopen");
+            Check(draft.UpdateMirrors == "a.test\nb.test" && draft.UpdateSource == UpdateSource.Mirrors && ((ComboBox)optedOut.FindName("UpdateSourceBox")).SelectedValue is UpdateSource.Mirrors,
+                "The current choice applies to manual checks and survives reopening settings");
             Check(!draft.CheckForUpdatesOnStartup && ((CheckBox)optedOut.FindName("StartupUpdateEnabled")).IsChecked == false &&
                 ((Button)optedOut.FindName("CheckUpdatesButton")).IsEnabled, "Saving the switch disables automatic checks and leaves manual checks available");
             optedOut.Close();
             Check(((TextBlock)window.FindName("VersionText")).Text == GitHubUpdates.VersionLabel &&
                 GitHubUpdates.CurrentVersion.Build >= 0, "Settings show the version embedded in the application assembly");
             var response = new TaskCompletionSource<UpdateCheckResult>();
+            editor.IsExpanded = true;
+            settingsSurface.UpdateLayout();
             var pending = Start(() => response.Task);
+            window.Dispatcher.Invoke(() => {}, DispatcherPriority.ContextIdle);
+            Check(!sources.IsEnabled && !editor.IsEnabled && !mirrors.IsEnabled, "The update source cannot change during a check");
+            editor.IsExpanded = false;
             Check(!button.IsEnabled && !pending.IsCompleted && button.Content?.ToString() == Strings.CheckingUpdates,
                 "An in-flight check disables repeat clicks and shows its busy state");
             var release = new UpdateRelease(new Version(99, 0, 0), new Uri(GitHubUpdates.RepositoryUrl + "/releases/tag/v99.0.0"),
@@ -48,7 +73,7 @@ internal static class UpdateUiChecks
             response.SetResult(new(UpdateStatus.Available, release));
             window.Dispatcher.Invoke(() => {}, DispatcherPriority.ContextIdle);
             pending.GetAwaiter().GetResult();
-            Check(button.IsEnabled && button.Content?.ToString() == Strings.CheckUpdates &&
+            Check(sources.IsEnabled && button.IsEnabled && button.Content?.ToString() == Strings.CheckUpdates &&
                 button.Style != window.FindResource("AccentButton"), "Manual rechecks remain available as a secondary action");
             Check(notice.Visibility == Visibility.Visible && ((TextBlock)notice.FindName("MessageText")).Text == release.AvailableMessage &&
                 toast.Visibility == Visibility.Collapsed, "Manual checks display the available version in the inline notice");

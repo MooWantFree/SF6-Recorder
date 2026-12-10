@@ -62,6 +62,9 @@ public record ConnectionSettings
     public CloseAction WindowCloseAction { get; init; } = CloseAction.Ask;
     public QuickLaunchSettings QuickLaunch { get; init; } = new();
     public bool CheckForUpdatesOnStartup { get; init; } = true;
+    public UpdateSource UpdateSource { get; init; } = UpdateSource.Automatic;
+    public const string DefaultUpdateMirrors = "ghfast.top\ngh-proxy.com\nghproxy.net";
+    public string UpdateMirrors { get; init; } = DefaultUpdateMirrors;
     public UpdateReminder UpdateReminder { get; init; } = new();
     public string Language { get; init; } = Localization.SystemLanguage;
     public bool UseProxy { get; init; } = false;
@@ -140,6 +143,8 @@ public record ConnectionSettings
             MatchEndSamplesPerSecond=ValidMatchEndFrequency(settings.MatchEndSamplesPerSecond) ? settings.MatchEndSamplesPerSecond : 4,
             ApiIntervalSeconds=ValidApiInterval(settings.ApiIntervalSeconds) ? settings.ApiIntervalSeconds : DefaultApiIntervalSeconds,
             WindowCloseAction=Enum.IsDefined(settings.WindowCloseAction) ? settings.WindowCloseAction : CloseAction.Ask,
+            UpdateSource=Enum.IsDefined(settings.UpdateSource) ? settings.UpdateSource : UpdateSource.Automatic,
+            UpdateMirrors=settings.UpdateMirrors ?? DefaultUpdateMirrors,
             QuickLaunch=settings.QuickLaunch is { } launch && Enum.IsDefined(launch.Target) ? launch : new(),
             OverlayBackgroundOpacity=Math.Clamp(settings.OverlayBackgroundOpacity,0,100),
             OverlayStyle=(settings.OverlayStyle ?? new()).Normalized(),
@@ -187,6 +192,11 @@ public record ConnectionSettings
             throw new ArgumentException(Localization.Format(Strings.InvalidInterval, name));
         return seconds;
     }
+    public void ValidateUpdateSources()
+    {
+        if (UpdateSource == UpdateSource.GitHub) UpdateRace.ParseMirrors(UpdateMirrors);
+        else UpdateRace.Routes(this);
+    }
     public void Save(string directory)
     {
         if(RefreshReminderSeconds<0) throw new ArgumentException(Strings.InvalidReminder);
@@ -194,6 +204,7 @@ public record ConnectionSettings
         if(MatchEndWaitSeconds is <0 or >3600 || MatchEndRetrySeconds is <1 or >3600) throw new ArgumentException(Strings.InvalidMatchEndInterval);
         if(!ValidMatchEndFrequency(MatchEndSamplesPerSecond)) throw new ArgumentException(Strings.InvalidMatchEndFrequency);
         if(!ValidApiInterval(ApiIntervalSeconds)) throw new ArgumentException(Strings.InvalidApiInterval);
+        ValidateUpdateSources();
         if(!Enum.IsDefined(WindowCloseAction)) throw new ArgumentException(Strings.InvalidCloseAction);
         if(!Localization.IsSupported(Language)) throw new ArgumentException(Strings.InvalidLanguage);
         if (UseProxy) ValidateProxy();

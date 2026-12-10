@@ -464,10 +464,11 @@ public partial class MainWindow : ChromeWindow
         try
         {
             var settings=dialog.Result with {PlayerId=_settings.PlayerId, UpdateReminder=_settings.UpdateReminder};
+            var sourceChanged = settings.UpdateSource != _settings.UpdateSource || settings.UpdateMirrors != _settings.UpdateMirrors;
             settings.Save(App.DataDirectory); _settings=settings;
             UpdateQuickLaunchAsync();
             ApplyOverlaySettings(_settings);
-            if (!_settings.CheckForUpdatesOnStartup) CancelAutomaticUpdateCheck();
+            if (sourceChanged || !_settings.CheckForUpdatesOnStartup) CancelAutomaticUpdateCheck();
             ConfigureUpdateReminder();
             RequestGate.Shared.Interval=TimeSpan.FromSeconds(_settings.ApiIntervalSeconds);
             ConfigureRefreshReminder();

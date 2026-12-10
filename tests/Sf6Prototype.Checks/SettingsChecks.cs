@@ -20,14 +20,24 @@ public static class SettingsChecks
         Check(defaults is {RefreshAfterMatch:true,FocusLatestMatchAfterRefresh:true,RecentMatchesCollapsed:false,MatchEndWaitSeconds:1,MatchEndRetrySeconds:8,MatchEndSamplesPerSecond:4},
             "Fresh match-end settings match the selected baseline without copying account or proxy state");
         var existing=defaults with {Language="ja",UseProxy=true,RefreshReminderSeconds=86400,AutoRefreshSeconds=600,
-            RefreshAfterMatch=false,CheckForUpdatesOnStartup=false,MatchEndWaitSeconds=5,WindowCloseAction=CloseAction.MinimizeToTray};
+            RefreshAfterMatch=false,CheckForUpdatesOnStartup=false,UpdateSource=UpdateSource.Mirrors,UpdateMirrors="a.test\nb.test/path",MatchEndWaitSeconds=5,WindowCloseAction=CloseAction.MinimizeToTray};
         existing.Save(directory);
         Check(ConnectionSettings.Load(directory)==existing,"New defaults preserve every explicitly saved preference");
+        File.WriteAllText(path,"""{"UpdateSource":999}""");
+        Check(ConnectionSettings.Load(directory).UpdateSource==UpdateSource.Automatic,"Unknown update sources revert to automatic selection");
         Check(defaults is {RefreshReminderSeconds:0,AutoRefreshSeconds:0},"New installations disable periodic refresh and update reminders");
         File.WriteAllText(path,"""{"UseProxy":true,"ProxyAddress":"http://127.0.0.1:8888","PlayerId":"1234567890"}""");
         var legacy=ConnectionSettings.Load(directory);
+        Check(defaults.UpdateSource==UpdateSource.Automatic && legacy.UpdateSource==UpdateSource.Automatic,
+            "New and existing installations use GitHub first with automatic mirror fallback");
         Check(defaults.CheckForUpdatesOnStartup && legacy.CheckForUpdatesOnStartup,
             "Fresh installations and older settings without an update preference check on startup");
+        Check(UpdateRace.Routes(defaults).SequenceEqual(["","https://ghfast.top/","https://gh-proxy.com/","https://ghproxy.net/"]),
+            "Automatic selection starts with GitHub followed by the default mirrors");
+        Check(UpdateRace.Routes(existing).SequenceEqual(["https://a.test/","https://b.test/path/"]),"Custom HTTPS mirror prefixes replace all defaults");
+        foreach (var bad in new[]{"http://example.org","https://user:pass@host.test","example.org?q=1","github.com","localhost","bad host"})
+            Reject(() => (defaults with {UpdateMirrors=bad}).ValidateUpdateSources(),"Invalid or unsafe mirror address accepted");
+        Reject(() => (existing with {UpdateMirrors="a.test\nhttps://A.test/path"}).ValidateUpdateSources(),"Two paths on one host cannot cross-check packages");
         var release = new Version(0, 0, 7);
         var laterRelease = new Version(0, 0, 8);
         var reminderStart = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.FromHours(8));

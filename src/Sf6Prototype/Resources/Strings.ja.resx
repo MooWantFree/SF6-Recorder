@@ -1298,6 +1298,17 @@
   <data name="SessionBaseline" xml:space="preserve"><value>最初の対戦前のスコア</value></data>
   <data name="CollapseRecentMatches" xml:space="preserve"><value>最近の対戦を折りたたむ</value></data>
   <data name="ExpandRecentMatches" xml:space="preserve"><value>最近の対戦を展開</value></data>
+  <data name="UpdateSourceLabel" xml:space="preserve"><value>更新元</value></data>
+  <data name="UpdateAutomatic" xml:space="preserve"><value>自動選択（GitHub 優先）</value></data>
+  <data name="UpdateGitHubOnly" xml:space="preserve"><value>GitHub のみ</value></data>
+  <data name="UpdateMirrorsOnly" xml:space="preserve"><value>ミラーのみ</value></data>
+  <data name="EditUpdateMirrors" xml:space="preserve"><value>ミラーを編集</value></data>
+  <data name="UpdateMirrorsLabel" xml:space="preserve"><value>ミラーのアドレス</value></data>
+  <data name="ResetUpdateMirrors" xml:space="preserve"><value>初期値に戻す</value></data>
+  <data name="UpdateSourceHelp" xml:space="preserve"><value>自動選択では GitHub を優先し、接続できない場合や速度が遅い場合に高速なミラーを探します。</value></data>
+  <data name="UpdateMirrorsHelp" xml:space="preserve"><value>ドメインまたは HTTPS の接頭辞を1行に1つ入力します。ミラーのみの場合は照合用に異なるドメインが2つ必要です。</value></data>
+  <data name="InvalidUpdateMirror" xml:space="preserve"><value>有効なミラーのドメインまたは HTTPS の接頭辞を1行に1つ入力してください。</value></data>
+  <data name="NeedUpdateMirrors" xml:space="preserve"><value>ミラーのみの場合は更新の照合に異なるドメインが2つ以上必要です。</value></data>
   <data name="CheckUpdates" xml:space="preserve"><value>更新を確認</value></data>
   <data name="CheckForUpdatesOnStartup" xml:space="preserve"><value>起動時に更新を確認</value></data>
   <data name="UpdateLater" xml:space="preserve"><value>5日後に通知</value></data>

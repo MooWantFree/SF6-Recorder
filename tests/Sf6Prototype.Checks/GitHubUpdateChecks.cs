@@ -58,7 +58,7 @@ public static class GitHubUpdateChecks
         }
         using(var client=Client(Feed(),HttpStatusCode.TooManyRequests))
         {
-            try {await GitHubUpdates.CheckAsync(client,Locator(),CancellationToken.None);throw new Exception("HTTP failure accepted");}
+            try {await GitHubUpdates.CheckAsync(client,Locator(),CancellationToken.None,new() {UpdateSource=UpdateSource.GitHub});throw new Exception("HTTP failure accepted");}
             catch(HttpRequestException ex) {Check(ex.StatusCode==HttpStatusCode.TooManyRequests,"Transport errors are not no-update results");}
         }
         using(var client=Client(Feed()))
@@ -131,6 +131,87 @@ public static class GitHubUpdateChecks
         {
             try {await GitHubUpdates.CheckAsync(client,Locator(channel:"unknown"),CancellationToken.None);throw new Exception("Unknown channel accepted");}
             catch(InvalidDataException) {Check(requests.Count==0,"Unsupported installation channels fail before requesting an update feed");}
+        }
+        foreach (var mode in new[]{UpdateSource.Automatic, UpdateSource.Mirrors})
+        foreach (var channel in new[]{GitHubUpdates.SelfContainedChannel, GitHubUpdates.FrameworkDependentChannel})
+        {
+            var settings = new ConnectionSettings {UpdateSource=mode, UpdateMirrors="slow.test\nfast.test/prefix\nother.test"};
+            var locator = Locator(channel:channel);
+            var urls = new System.Collections.Concurrent.ConcurrentQueue<Uri>();
+            var cancelled = 0;
+            using var client = new HttpClient(new ReplyHandler(async (request,ct) =>
+            {
+                var uri = request.RequestUri!;
+                urls.Enqueue(uri);
+                if (uri.Host == "github.com") throw new HttpRequestException("Offline");
+                if (uri.Host == "slow.test")
+                {
+                    try { await Task.Delay(Timeout.Infinite,ct); }
+                    finally { Interlocked.Increment(ref cancelled); }
+                }
+                if (uri.Host == "other.test" && !uri.AbsolutePath.Contains("/download/v0.0.3/releases."))
+                    throw new HttpRequestException("No response");
+                return new HttpResponseMessage(HttpStatusCode.OK) {Content=uri.AbsolutePath.EndsWith(".json")
+                    ? new StringContent(Feed(channel:channel)) : new ByteArrayContent(payload)};
+            }));
+            var result = await GitHubUpdates.CheckAsync(client,locator,CancellationToken.None,settings);
+            var release = result.Release!;
+            Check(release.Tag == "v0.0.3" && release.Page.AbsoluteUri == GitHubUpdates.RepositoryUrl+"/releases/tag/v0.0.3" &&
+                urls.Any(u=>u.AbsoluteUri == $"https://fast.test/prefix/{GitHubUpdates.RepositoryUrl}/releases/latest/download/releases.{channel}.json") &&
+                urls.Any(u=>u.Host == "other.test" && u.AbsolutePath.EndsWith($"/download/v0.0.3/releases.{channel}.json")),
+                "The fastest mirror supplies the feed, independently checked at the pinned version");
+            await GitHubUpdates.DownloadAsync(client,release,locator,new Progress<int>(),CancellationToken.None,settings);
+            Check(urls.Any(u=>u.Host == "fast.test" && u.AbsolutePath.EndsWith("/download/v0.0.3/"+release.Package.TargetFullRelease.FileName)) &&
+                cancelled == 3 && urls.Any(u=>u.Host=="github.com") == (mode == UpdateSource.Automatic),
+                "Only automatic mode tries GitHub, and losing mirrors stop after feed, confirmation and download");
+        }
+        using (var client = new HttpClient(new ReplyHandler((request,_) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+            Content = new StringContent(request.RequestUri!.AbsolutePath.Contains("/latest/") ? Feed() : Feed(sha:new string('0',64))) }))))
+        {
+            try { await GitHubUpdates.CheckAsync(client,Locator(),CancellationToken.None,new() {UpdateSource=UpdateSource.Mirrors});
+                throw new Exception("Disagreeing mirror checksums were accepted"); }
+            catch (InvalidDataException) { count++; }
+        }
+        using (var client = new HttpClient(new MirrorRedirectHandler(new ReplyHandler((request,_) =>
+        {
+            var url=request.RequestUri!;
+            Check(url.Host=="mirror.test","Mirror redirects never reach GitHub");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect) {
+                Headers = { Location = url.AbsolutePath=="/start" ? new Uri("/tag",UriKind.Relative) : new Uri(GitHubUpdates.RepositoryUrl) } });
+        }))))
+        {
+            try { await client.GetAsync("https://mirror.test/start"); throw new Exception("Offsite redirect accepted"); }
+            catch(HttpRequestException) { count++; }
+        }
+        const int blockSize=1024*1024;
+        var data=RandomNumberGenerator.GetBytes(blockSize+1234);
+        var resumed=false;
+        using (var client = new HttpClient(new ReplyHandler((request,_) =>
+        {
+            if (request.RequestUri!.Host=="github.com")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content=new StreamContent(new MemoryStream(data[..blockSize])) { Headers={ ContentLength=data.Length } } });
+            resumed=request.Headers.Range?.Ranges.Single().From==blockSize;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.PartialContent) {
+                Content=new ByteArrayContent(data[blockSize..]) {Headers={ContentRange=new(blockSize,data.Length-1,data.Length)}} });
+        })))
+        {
+            var path=Path.Combine(root,"resumed.bin");
+            await UpdateDownload.CopyAsync(client,["","https://mirror.test/"],p=>new Uri(p+GitHubUpdates.RepositoryUrl),data.Length,path,_=>{},CancellationToken.None);
+            Check(resumed && File.ReadAllBytes(path).SequenceEqual(data),"An interrupted stream resumes at the last complete block without duplicated bytes");
+        }
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+        {
+            var slowCancelled=false;
+            var result=await UpdateRace.FirstAsync(["","mirror"],true,async (route,ct)=>
+            {
+                if (route == "")
+                {
+                    try { await Task.Delay(Timeout.Infinite,ct); }
+                    finally { slowCancelled=true; }
+                }
+                return route;
+            },timeout.Token);
+            Check(slowCancelled && result.Prefix=="mirror","A stalled connection gives way to a responding mirror before the overall timeout");
         }
         var portable=Path.Combine(root,"portable");var currentDir=Path.Combine(portable,"current");
         Check(DataPaths.Resolve(currentDir,updateRoot:portable)==Path.Combine(portable,"Data"),"Packaged apps retain Data outside the replaced current directory");
