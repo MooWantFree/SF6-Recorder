@@ -9,8 +9,19 @@ public static class AutoRefreshChecks
         const string owner=PagingChecks.Owner;
         var games=PagingChecks.Games();var store=new BattleStore(Path.Combine(root,"sync.sqlite"));
         store.SavePage([games[0] with {OwnerId="9999999999",ReplayId="other"}]);
+        Check(!AccountRefresh.IsDueOnStartup(store,owner,DateTimeOffset.UtcNow),"An account without a successful load does not start a download");
         var source=new FakeSource((c,p)=>PagingChecks.Page(games,c,p));
         var result=await AccountRefresh.RunAsync(store,source,owner,CancellationToken.None);
+        var last=store.LastSuccessfulLoad(owner)!.Value;
+        var boundary=last.AddHours(24).ToOffset(TimeSpan.FromHours(8));
+        Check(!AccountRefresh.IsDueOnStartup(store,owner,last.AddMinutes(-1)) &&
+            !AccountRefresh.IsDueOnStartup(store,owner,boundary.AddSeconds(-1)) &&
+            !AccountRefresh.IsDueOnStartup(store,owner,boundary),"A future timestamp, a recent load and exactly 24 hours all skip startup refresh");
+        Check(AccountRefresh.IsDueOnStartup(store,owner,boundary.AddTicks(1)) &&
+            !AccountRefresh.IsDueOnStartup(store,"9999999999",boundary.AddDays(3)),"Startup refresh is strictly overdue and scoped to the signed-in account");
+        store.FinishRun(store.BeginRun(owner),"failed",0,0,"");
+        store.FinishRun(store.BeginRun(owner),"cancelled",0,0,"");
+        Check(AccountRefresh.IsDueOnStartup(store,owner,boundary.AddTicks(1)),"Failed and cancelled requests do not reset the startup deadline");
         Check(source.Calls.Take(10).All(c=>c.Category=="") && source.Requests==50,"A first account refresh exhausts All before filling each category's available window");
         Check(store.Query(new(owner)).Count==400 && store.Query(new("9999999999")).Count==1 && result.Pager.IsComplete(""),"All categories merge into one complete archive without changing another player's records");
         Check(store.Frontier(owner,"all-sync")==games[0].ReplayId,"Only a full account synchronization establishes the global fast-path boundary");

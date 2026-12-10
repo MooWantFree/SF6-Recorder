@@ -87,7 +87,19 @@ internal static class CachedPagingChecks
             var pending=new TaskCompletionSource();
             var loading=coordinator.RunAsync(new(SyncOperation.LoadHistory),async context=>{await pending.Task;context.Complete();});
             tabs.SelectedIndex=2;
-            Check(Visible("StatsLoading") && !Visible("Empty"),"Stats waits for an in-flight history load");
+            var sections=(ListBox)stats.FindName("Sections");
+            var skeleton=(ContentPresenter)stats.FindName("StatsLoading");
+            Check(Visible("StatsLoading") && Visible("Body") && Visible("FilterLoading") && !Visible("Empty") &&
+                !Visible("Matchups") && !Visible("SeasonPicker") && sections.IsEnabled,
+                "An uncached visit keeps section navigation and reserves the filter area while waiting for history");
+            foreach(var (index,template) in new[]{(0,"MatchupSkeleton"),(1,"PerformanceSkeleton"),(2,"LifetimeSkeleton")})
+            {
+                sections.SelectedIndex=index;
+                stats.Measure(new Size(1072,630));stats.Arrange(new Rect(0,0,1072,630));stats.UpdateLayout();
+                Check(skeleton.ContentTemplate==stats.FindResource(template) && skeleton.ActualHeight>0 &&
+                    !skeleton.IsHitTestVisible && Visible("FilterLoading")== (index==0) && Visible("Scope")== (index!=0),
+                    $"Section {index} renders its own non-interactive skeleton without exposing stale values");
+            }
             var fetchedAt=DateTimeOffset.UtcNow;
             profiles.SaveStats(owner,"""
                 {"pageProps":{"fighter_banner_info":{"personal_info":{"short_id":1234567890,"fighter_id":"Test"}},
@@ -95,8 +107,14 @@ internal static class CachedPagingChecks
                 """,fetchedAt);
             pending.SetResult();
             main.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
-            Check(loading.IsCompletedSuccessfully && stats.FetchedAt==fetchedAt && Visible("Body") && attempts==2,
-                "A snapshot saved during history loading satisfies the pending visit even with zero matches");
+            Check(loading.IsCompletedSuccessfully && stats.FetchedAt==fetchedAt && Visible("Columns") &&
+                !Visible("StatsLoading") && sections.SelectedIndex==2 && attempts==2,
+                "An arriving snapshot preserves the chosen section even with zero matches");
+            sections.SelectedIndex=0;
+            stats.SetBusy(true);
+            Check(Visible("Summary") && Visible("Matchups") && !Visible("StatsLoading"),
+                "Background work leaves the cached matrix and summary visible");
+            stats.SetBusy(false);
             tabs.SelectedIndex=0;tabs.SelectedIndex=2;
             Check(attempts==2 && requests==0 && Visible("Body") && !Visible("StatsLoading"),
                 "Returning to cached stats does not repeat the request");

@@ -123,7 +123,7 @@ public partial class MainWindow
         {
             var now=DateTimeOffset.UtcNow;var session=_vault.Load();
             if(_busy || _preparingViews>0 || _savingSettings || _restoringView || _stoppingRefresh || !IsEnabled ||
-                OwnedWindows.Count>0 || AccountPopup.IsOpen || PlayerSearchPopup.IsOpen) return;
+                OwnedWindows.Count>0 || AccountPopup.IsOpen || IsPlayerSearchActive) return;
             if(!_matchEndRefresh.IsDue(session?.AccountId,now)) return;
             if(_autoRefresh.Paused) {_matchEndRefresh.Clear();return;}
             var boundary=_store.Frontier(session!.AccountId,BattlePager.AccountBoundary);

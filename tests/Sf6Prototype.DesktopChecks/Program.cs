@@ -70,6 +70,33 @@ internal static class Program
         Check(picker.HorizontalOffset==0 && picker.VerticalOffset==4 && ((ContentControl)picker.Child).Margin==new Thickness(0),"Tag popups use a positive gap and no negative margin compensation");
         var uidPopup=(System.Windows.Controls.Primitives.Popup)main.FindName("PlayerSearchPopup");
         Check(uidPopup.HorizontalOffset==0 && uidPopup.VerticalOffset==4 && ((ContentControl)uidPopup.Child).Margin==new Thickness(0),"The UID menu surface starts directly below its field without an implicit inset");
+        var searches=new PlayerSearchHistory(dataRoot);
+        typeof(MainWindow).GetField("_playerSearch",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(main,searches);
+        // WPF defers opening a popup until its parent loads. Inspect the requested state without showing a window.
+        bool PopupRequested()=>uidPopup.ReadLocalValue(System.Windows.Controls.Primitives.Popup.IsOpenProperty) is true;
+        var results=(ItemsControl)main.FindName("PlayerSearchHistoryList");
+        main.SetValue(MainWindow.IsPlayerSearchActiveProperty,true);
+        uid.Text="あやねの";
+        Check(!PopupRequested() && main.IsPlayerSearchActive && results.Items.Count==0,
+            "An unmatched nickname hides the popup without leaving search mode");
+        uid.Clear();
+        Check(PopupRequested() && ((TextBlock)main.FindName("PlayerSearchEmpty")).Visibility==Visibility.Visible,
+            "Clearing the input restores the empty history hint");
+        searches.Remember(new(player,"あやね"));
+        uid.Text="あや";
+        Check(PopupRequested() && results.Items.Count==1,"Matching names reopen the history popup");
+        uid.Text="あやねの";
+        Check(!PopupRequested() && main.IsPlayerSearchActive && results.Items.Count==0,
+            "Filtering away the last result cannot leave an empty popup frame");
+        typeof(MainWindow).GetMethod("SetSearchError",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(main,[Strings.EnterTenDigitUid]);
+        Check(PopupRequested(),"Validation feedback remains visible with no history matches");
+        uid.Text="999";
+        Check(!PopupRequested(),"Editing away the error closes an otherwise empty popup");
+        uid.Text="123";
+        Check(PopupRequested() && results.Items.Count==1,"Partial UIDs still show matching history");
+        typeof(MainWindow).GetMethod("ClosePlayerSearch",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(main,null);
+        uid.Clear();
+        Check(!PopupRequested() && !main.IsPlayerSearchActive,"An inactive search cannot reopen its popup");
         var pickerContent=(StackPanel)((ContentControl)picker.Child).Content;
         Check(pickerContent.Children.OfType<ScrollViewer>().Single().Content is WrapPanel && !pickerContent.Children.OfType<CheckBox>().Any(),"Tag choices wrap compact capsules with no collection enable switch");
         Check(((ListBox)history.FindName("CategoryFilter")).Items.OfType<CategoryChoice>().Last().Key=="favorites","Favorites appears after the official battle categories");

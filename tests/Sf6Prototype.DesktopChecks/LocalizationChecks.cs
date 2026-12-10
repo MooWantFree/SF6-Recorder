@@ -66,7 +66,8 @@ internal static class LocalizationChecks
         archive.Profiles.SaveMatchups(new(owner,13,previous,new(253,"",5,2),[new(1,"Raw",5,2)],
             new() { [1]=[new(2,"Opponent",5,2)] }));
         int requests=0;
-        stats.MatchupsRequested+=(_,_)=>{requests++;return Task.FromResult<SeasonMatchups?>(null);};
+        TaskCompletionSource<SeasonMatchups?>? pendingFilter=null;
+        stats.MatchupsRequested+=(_,_)=>{requests++;return pendingFilter?.Task ?? Task.FromResult<SeasonMatchups?>(null);};
         seasons.SelectedValue=13;
         Check(stats.FilteredMatchups?.Act==13 && stats.FetchedAt==previous && rivals.Items.Count==1 && requests==0,
             "Selecting a cached season switches the matrix without a request");
@@ -92,6 +93,32 @@ internal static class LocalizationChecks
         Check(stats.FilteredMatchups is {Act:13,Mode:MatchupMode.All} && Order().SequenceEqual([2]),"All modes respects the selected ACT");
         seasons.SelectedValue=14;
         Check(stats.FilteredMatchups==null && Order().SequenceEqual([2,4,3]) && requests==2,"Resetting both filters restores the default data and sorting");
+        var sections=(ListBox)stats.FindName("Sections");
+        bool Visible(string name)=>((UIElement)stats.FindName(name)).Visibility==Visibility.Visible;
+        pendingFilter=new();
+        modes.SelectedValue=MatchupMode.Casual;
+        Check(Visible("StatsLoading") && !Visible("Matchups") && !Visible("Summary") && !Visible("FilterLoading") &&
+            sections.IsEnabled && !modes.IsEnabled && Equals(modes.SelectedValue,MatchupMode.Casual),
+            "Only the results are replaced when requesting an uncached filter");
+        sections.SelectedIndex=1;
+        Check(Visible("Trends") && !Visible("StatsLoading"),"Performance remains available during a matchup request");
+        sections.SelectedIndex=2;
+        Check(Visible("Columns") && Visible("Summary") && !Visible("StatsLoading"),"Lifetime totals remain available during a matchup request");
+        sections.SelectedIndex=0;
+        Check(Visible("StatsLoading") && !Visible("Matchups") && requests==3,"Revisiting a pending filter does not repeat the request");
+        pendingFilter.SetResult(null);
+        stats.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
+        Check(!Visible("StatsLoading") && Visible("Matchups") && modes.IsEnabled && Equals(modes.SelectedValue,MatchupMode.All) &&
+            Order().SequenceEqual([2,4,3]),"A cancelled filter restores the original selection, sort and rows");
+        pendingFilter=new();
+        modes.SelectedValue=MatchupMode.Ranked;
+        var refresh=stats.SelectMatchupsAsync(14,MatchupMode.Ranked,refresh:true);
+        Check(!Visible("StatsLoading") && Visible("Matchups") && Order().SequenceEqual([3]),
+            "Refreshing an existing filter keeps its rows visible");
+        pendingFilter.SetResult(ranked);
+        stats.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
+        Check(refresh.IsCompletedSuccessfully && Visible("Matchups"),"Filtered refresh finishes without leaving placeholders");
+        modes.SelectedValue=MatchupMode.All;
         var history=new HistoryView();history.Bind(archive);
         history.Reload(restore:new(){Outcome="胜",Character="RYU",SelectedReplay=battle.ReplayId});
         var longDirectory=@"C:\Games\"+new string('W',120)+@"\bin\";

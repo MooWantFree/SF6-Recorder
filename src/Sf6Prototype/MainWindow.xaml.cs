@@ -84,7 +84,6 @@ public partial class MainWindow : ChromeWindow
         StateChanged+=(_,_)=> { if(WindowState!=WindowState.Minimized) _restoreState=WindowState; };
         if (App.StartSize is { } size) { Width = size.Width; Height = size.Height; }
         AccountPopup.Opened += (_, _) => UiCapture.SaveLater((FrameworkElement)AccountPopup.Child, "ui-account-menu.png");
-        PlayerSearchPopup.Closed+=(_,_)=>{IsPlayerSearchActive=false;if(_searchingPlayer) RequestCancellation();};
         Deactivated+=(_,_)=>ClosePlayerSearch();
         Loaded += MainWindow_Loaded;
         PreviewKeyDown += async (_, e) =>
@@ -168,8 +167,10 @@ public partial class MainWindow : ChromeWindow
         SetStatus("ready", Strings.ReadyLocalData);
         ConfigureUpdateReminder();
         _ = CheckForAutomaticUpdateAsync(GitHubUpdates.CheckAsync);
-        if (App.AutoSync) await SynchronizeAsync();
         if (App.Capture) await CaptureAllAsync();
+        else if (App.AutoSync) await SynchronizeAsync();
+        else if (session != null && !_busy && !_exitRequested && AccountRefresh.IsDueOnStartup(_store, session.AccountId, App.StartedAt))
+            await AutoRefreshAccountAsync(session);
     }
     private void SetBusy(bool busy,bool quiet=false,bool background=false)
     {
@@ -234,7 +235,7 @@ public partial class MainWindow : ChromeWindow
     {
         var now=DateTimeOffset.UtcNow;
         if(!_autoRefresh.IsDue(now) || !_ready || _busy || _preparingViews>0 || _closeRequested || _restoringView || _matchEndRefresh.Owner!=null ||
-            !IsEnabled || OwnedWindows.Count>0 || AccountPopup.IsOpen || PlayerSearchPopup.IsOpen || App.Capture) return;
+            !IsEnabled || OwnedWindows.Count>0 || AccountPopup.IsOpen || IsPlayerSearchActive || App.Capture) return;
         try
         {
             // Snapshot the signed-in account, never the player currently being browsed.
@@ -498,7 +499,7 @@ public partial class MainWindow : ChromeWindow
             History.RefreshLanguage(); Scores.RefreshLanguage();
             if(PageTabs.SelectedIndex==2) Stats.Reload(_archive);
             Detail.RefreshLanguage(detail);
-            RefreshAccountUi(); RefreshViewedPlayerUi(); UpdateSearchEmptyState();
+            RefreshAccountUi(); RefreshViewedPlayerUi(); UpdateSearchPopup();
             PaintMatchEndStatus();
             UpdateRecentMatches();
             UpdateRefreshAction();
@@ -531,12 +532,13 @@ public partial class MainWindow : ChromeWindow
     {
         if(!_ready || _exitRequested || IsPlayerSearchActive) return;
         AccountPopup.IsOpen=false;
-        IsPlayerSearchActive=true;SetSearchError(null);UpdateSearchHistory();PlayerSearchPopup.IsOpen=true;
+        IsPlayerSearchActive=true;UpdateSearchHistory();
     }
     private void ClosePlayerSearch()
     {
         if(!IsPlayerSearchActive) return;
         IsPlayerSearchActive=false;PlayerSearchPopup.IsOpen=false;
+        if(_searchingPlayer) RequestCancellation();
         if(IsActive && PlayerSearchField.IsKeyboardFocusWithin) Focus();
     }
     private bool IsSearchElement(DependencyObject? node)
@@ -556,12 +558,17 @@ public partial class MainWindow : ChromeWindow
     private void SetSearchError(string? text)
     {
         PlayerSearchError.Text=text ?? ""; PlayerSearchError.Visibility=text==null ? Visibility.Collapsed : Visibility.Visible;
-        UpdateSearchEmptyState();
+        UpdateSearchPopup();
     }
-    private void UpdateSearchEmptyState()
+    private void UpdateSearchPopup()
     {
-        if(PlayerSearchEmpty==null || PlayerSearchHistoryList==null) return;
-        PlayerSearchEmpty.Visibility=string.IsNullOrWhiteSpace(PlayerUidBox.Text) && PlayerSearchHistoryList.Items.Count==0 && !_searchingPlayer && PlayerSearchError.Visibility!=Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        var hasHistory=PlayerSearchHistoryList.Items.Count>0;
+        var hasFeedback=_searchingPlayer || PlayerSearchError.Visibility==Visibility.Visible;
+        var showEmpty=!hasHistory && !hasFeedback && string.IsNullOrWhiteSpace(PlayerUidBox.Text);
+        PlayerSearchEmpty.Visibility=showEmpty ? Visibility.Visible : Visibility.Collapsed;
+        PlayerSearchHistoryLabel.Visibility=hasHistory ? Visibility.Visible : Visibility.Collapsed;
+        // Filtering can hide every row while the field still has focus.
+        PlayerSearchPopup.IsOpen=IsPlayerSearchActive && (hasHistory || hasFeedback || showEmpty);
     }
     private void UpdateSearchHistory()
     {
@@ -569,13 +576,11 @@ public partial class MainWindow : ChromeWindow
         var input=PlayerUidBox.Text.Trim();
         var entries=_playerSearch.Entries.Where(p=>p.Id.Contains(input,StringComparison.Ordinal) || p.Name.Contains(input,StringComparison.OrdinalIgnoreCase)).ToList();
         PlayerSearchHistoryList.ItemsSource=entries;
-        PlayerSearchHistoryLabel.Visibility=entries.Count==0 ? Visibility.Collapsed : Visibility.Visible;
-        UpdateSearchEmptyState();
+        SetSearchError(null);
     }
     private void PlayerUid_Changed(object sender,TextChangedEventArgs e)
     {
         if(_searchingPlayer) RequestCancellation();
-        if(PlayerSearchError!=null) SetSearchError(null);
         UpdateSearchHistory();
     }
     private async void PlayerUid_KeyDown(object sender,KeyEventArgs e)
@@ -618,9 +623,10 @@ public partial class MainWindow : ChromeWindow
     }
     private async Task<PlayerIdentity?> LookupPlayerCoreAsync(string id,SavedSession session,SyncContext context)
     {
-        _searchingPlayer=true; _lookupUid=id; SetSearchError(null);
+        _searchingPlayer=true; _lookupUid=id;
         PlayerSearchSubmit.IsEnabled=false;
         PlayerSearchStatus.Visibility=Visibility.Visible;
+        SetSearchError(null);
         var token=context.Token;
         try
         {
@@ -637,7 +643,7 @@ public partial class MainWindow : ChromeWindow
         finally
         {
             _searchingPlayer=false;_lookupUid=null;
-            PlayerSearchStatus.Visibility=Visibility.Collapsed;PlayerSearchSubmit.IsEnabled=true;UpdateSearchEmptyState();
+            PlayerSearchStatus.Visibility=Visibility.Collapsed;PlayerSearchSubmit.IsEnabled=true;UpdateSearchPopup();
         }
     }
 
@@ -1044,7 +1050,7 @@ public partial class MainWindow : ChromeWindow
         CancelAutomaticUpdateCheck();_updateReminderTimer.Stop();
         _autoRefreshTimer.Stop();_refreshReminderTimer.Stop();
         await StopMatchEndDetectionAsync();
-        AccountPopup.IsOpen=PlayerSearchPopup.IsOpen=false;
+        AccountPopup.IsOpen=false;ClosePlayerSearch();
         var settings=OwnedWindows.OfType<SettingsWindow>().ToArray();
         foreach(var dialog in settings)
             if(beforeExit==null || !dialog.PendingTransfer.IsCompleted) dialog.CancelTransfer();

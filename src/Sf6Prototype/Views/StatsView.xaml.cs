@@ -12,6 +12,8 @@ public partial class StatsView : UserControl
     private SeasonMatchups? _filtered;
     private bool _bindingFilters;
     private bool _busy;
+    private string? _owner;
+    private (int Act, MatchupMode Mode)? _pendingFilter;
     private Button _sortBy = null!;
     private bool _descending = true;
     private int? _fighter;
@@ -24,15 +26,30 @@ public partial class StatsView : UserControl
     public void SetBusy(bool busy)
     {
         _busy = busy;
-        SeasonPicker.IsEnabled = ModePicker.IsEnabled = !busy;
         UpdateVisibility();
     }
 
     private void UpdateVisibility()
     {
-        StatsLoading.Visibility = Show(_stats == null && _busy);
-        Empty.Visibility = Show(_stats == null && !_busy);
-        Body.Visibility = Show(_stats != null);
+        var section = Sections.SelectedIndex;
+        var available = _stats != null;
+        var loading = !available ? _busy : section == 0 && _pendingFilter != null;
+        var ready = available && !loading;
+        Empty.Visibility = Show(!available && !_busy);
+        Body.Visibility = Show(available || loading);
+        if (loading && section == 1)
+            StatsLoading.Content = new { Drive = new TrendSection(Strings.StatsDrive), Super = new TrendSection(Strings.StatsSuper) };
+        StatsLoading.Visibility = Show(loading);
+        FilterLoading.Visibility = Show(section == 0 && !available);
+        SeasonPicker.Visibility = ModePicker.Visibility = Show(section == 0 && available);
+        SeasonPicker.IsEnabled = ModePicker.IsEnabled = !_busy && _pendingFilter == null;
+        Scope.Visibility = Show(section != 0);
+        Scope.Text = section == 1 ? Strings.StatsRecent : Strings.StatsCareer;
+        Summary.Visibility = Show(ready && section != 1);
+        Matchups.Visibility = Show(ready && section == 0);
+        Trends.Visibility = Show(ready && section == 1);
+        Columns.Visibility = Show(ready && section == 2);
+        AutomationProperties.SetItemStatus(Sections, loading ? Strings.Loading : "");
     }
 
     private void Retry_Click(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();
@@ -41,10 +58,11 @@ public partial class StatsView : UserControl
 
     internal async Task CaptureSectionsAsync()
     {
-        if (!App.Capture || _stats == null) return;
-        var previous = _stats.AvailableSeasons.FirstOrDefault(id => id != _stats.Act &&
-            _archive.Profiles.Matchups(_stats.Owner, id) != null, -1);
-        if (previous >= 0)
+        if (!App.Capture) return;
+        if (_stats == null) SetBusy(true);
+        var previous = _stats?.AvailableSeasons.FirstOrDefault(id => id != _stats.Act &&
+            _archive.Profiles.Matchups(_stats.Owner, id) != null, -1) ?? -1;
+        if (previous >= 0 && _stats != null)
         {
             SeasonPicker.SelectedValue = previous;
             ByRate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -53,23 +71,26 @@ public partial class StatsView : UserControl
             SeasonPicker.SelectedValue = _stats.Act;
             ByMatches.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
-        foreach (var index in new[] { 1, 2 })
+        foreach (var index in _stats == null ? new[] { 0, 1, 2 } : new[] { 1, 2 })
         {
             Sections.SelectedIndex = index;
-            UiCapture.SaveLater(this, $"ui-stats-{index}.png");
+            UiCapture.SaveLater(this, _stats == null ? $"ui-skeleton-{index}.png" : $"ui-stats-{index}.png");
             // Let the queued ContextIdle capture run before selecting the next section.
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             await Task.Delay(250);
         }
         Sections.SelectedIndex = 0;
+        if (_stats == null) SetBusy(false);
     }
 
     public void Reload(Archive archive)
     {
         _archive = archive;
         var stats = archive.Profiles.Stats(archive.Owner);
-        if (_stats?.Owner != archive.Owner)
+        if (_owner != archive.Owner)
         {
+            _owner = archive.Owner;
+            _pendingFilter = null;
             _stats = null;
             _fighter = null;
             _filtered = null;
@@ -100,8 +121,8 @@ public partial class StatsView : UserControl
 
     private void RestoreFilters()
     {
-        SeasonPicker.SelectedValue = _filtered?.Act ?? _stats?.Act;
-        ModePicker.SelectedValue = _filtered?.Mode ?? MatchupMode.All;
+        SeasonPicker.SelectedValue = _pendingFilter?.Act ?? _filtered?.Act ?? _stats?.Act;
+        ModePicker.SelectedValue = _pendingFilter?.Mode ?? _filtered?.Mode ?? MatchupMode.All;
     }
 
     private async void FilterChanged(object sender, SelectionChangedEventArgs e)
@@ -114,7 +135,7 @@ public partial class StatsView : UserControl
 
     public async Task SelectMatchupsAsync(int act, MatchupMode mode, bool refresh = false)
     {
-        if (_stats is not { } stats || !stats.AvailableSeasons.Contains(act)) return;
+        if (_pendingFilter != null || _stats is not { } stats || !stats.AvailableSeasons.Contains(act)) return;
         try
         {
             if (act == stats.Act && mode == MatchupMode.All) _filtered = null;
@@ -123,8 +144,12 @@ public partial class StatsView : UserControl
                 var data = refresh ? null : _archive.Profiles.Matchups(stats.Owner, act, mode);
                 if (data == null && MatchupsRequested != null && !App.Capture)
                 {
-                    SeasonLoading.Visibility = Visibility.Visible;
-                    Sections.IsEnabled = false;
+                    // An explicit refresh keeps the current result readable. Only a new filter needs placeholders.
+                    if (!refresh)
+                    {
+                        _pendingFilter = (act, mode);
+                        UpdateVisibility();
+                    }
                     data = await MatchupsRequested(act, mode);
                 }
                 if (data == null || data.Owner != _stats?.Owner || data.Act != act || data.Mode != mode || _stats.Act != stats.Act) return;
@@ -135,8 +160,8 @@ public partial class StatsView : UserControl
         }
         finally
         {
-            Sections.IsEnabled = true;
-            SeasonLoading.Visibility = Visibility.Collapsed;
+            _pendingFilter = null;
+            UpdateVisibility();
             // A failed or cancelled request keeps the previous selection and its data together.
             _bindingFilters = true;
             try { RestoreFilters(); }
@@ -155,7 +180,7 @@ public partial class StatsView : UserControl
     }
     private sealed record Group(string Title, params Metric[] Rows);
     private sealed record TrendColumn(GaugeRing Chart, params TrendGroup[] Groups);
-    private abstract record TrendSection(string Title)
+    private record TrendSection(string Title)
     {
         // Keep the complete CFN heading while giving the repeated sample period less visual weight.
         private int PeriodStart => Title.IndexOfAny(['：', '(']);
@@ -201,18 +226,14 @@ public partial class StatsView : UserControl
 
     private void SectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (!IsInitialized) return;
+        UpdateVisibility();
         DisplaySection();
         if (_stats != null) ScopeChanged?.Invoke();
     }
     private void DisplaySection()
     {
         if (_stats is not { } stats) return;
-        Matchups.Visibility = Show(Sections.SelectedIndex == 0);
-        SeasonPicker.Visibility = ModePicker.Visibility = Matchups.Visibility;
-        Scope.Visibility = Show(Sections.SelectedIndex != 0);
-        Summary.Visibility = Show(Sections.SelectedIndex != 1);
-        Trends.Visibility = Show(Sections.SelectedIndex == 1);
-        Columns.Visibility = Show(Sections.SelectedIndex == 2);
         if (Sections.SelectedIndex == 1) { ShowTrends(stats); return; }
         if (Sections.SelectedIndex == 2) { ShowLifetime(stats); return; }
         var matches = _filtered ?? stats.Current;
@@ -262,12 +283,20 @@ public partial class StatsView : UserControl
     private void TrendsSizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Keep both legends and the eight rows below the Drive chart visible together.
-        var extra = Math.Clamp(e.NewSize.Height - 580, 0, 160);
-        Trends.Resources["GaugeDiameter"] = 164 + extra * .4;
+        var height = e.NewSize.Height - (sender == StatsLoading ? Trends.Margin.Top : 0);
+        var extra = Math.Clamp(height - 580, 0, 160);
+        var resources = ((FrameworkElement)sender).Resources;
+        resources["GaugeDiameter"] = 164 + extra * .4;
         var padding = 2 + Math.Floor(extra / 32);
-        Trends.Resources["TrendPadding"] = new Thickness(0, padding, 0, padding);
-        Trends.Resources["LegendPadding"] = new Thickness(9, padding, 9, padding);
-        Trends.Resources["GroupSpacing"] = new Thickness(0, 9 + Math.Floor(extra / 24), 0, 0);
+        if (sender == StatsLoading)
+        {
+            // Reserve the height of seven legend rows, even when the gauge itself is shorter.
+            resources["LegendHeight"] = 7 * (19 + padding * 2) + 2;
+            return;
+        }
+        resources["LegendPadding"] = new Thickness(9, padding, 9, padding);
+        resources["TrendPadding"] = new Thickness(0, padding, 0, padding);
+        resources["GroupSpacing"] = new Thickness(0, 9 + Math.Floor(extra / 24), 0, 0);
     }
 
     // CFN draws 30-unit strokes at radius 130 on a 300 × 300 canvas, clockwise from noon.
@@ -307,7 +336,6 @@ public partial class StatsView : UserControl
 
     private void ShowTrends(PlayStats stats)
     {
-        Scope.Text = Strings.StatsRecent;
         Metric Average(string name, string key, bool seconds = false)
         {
             if (!stats.Metrics.TryGetValue(key, out var value)) return new(name, "—");
@@ -346,7 +374,6 @@ public partial class StatsView : UserControl
         : Localization.Format(Strings.StatsShortTime, seconds / 60, seconds % 60);
     private void ShowLifetime(PlayStats stats)
     {
-        Scope.Text = Strings.StatsCareer;
         Metric Total(string name, string key) => new(name, stats.Metrics.TryGetValue(key, out var v) ? v.ToString("N0") : "—");
         var times = new[] { "", Strings.StatsTour, Strings.RankedMatch, Strings.CasualMatch, Strings.CustomRoom,
             Strings.BattleHub, Strings.StatsOffline, Strings.StatsArcade, Strings.StatsTraining, Strings.StatsExtreme, Strings.StatsAvatar };
