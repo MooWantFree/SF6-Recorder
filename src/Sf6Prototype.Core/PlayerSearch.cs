@@ -13,7 +13,7 @@ public static class PlayerLookup
         if(id.Length!=10 || !id.All(char.IsAsciiDigit) || id.All(c=>c=='0')) throw new ArgumentException(Strings.EnterTenDigitUid);
         return id;
     }
-    public static async Task<PlayerIdentity> FindAsync(IProfileSource source,string input,CancellationToken token)
+    public static async Task<PlayerIdentity> FindAsync(IProfileSource source,string input,CancellationToken token,ProfileCache? profiles=null)
     {
         var id=ParseUid(input);
         token.ThrowIfCancellationRequested();
@@ -25,6 +25,7 @@ public static class PlayerLookup
                 throw new InvalidDataException(Strings.PlayerNotFound);
             var profile=RankProfiles.ParseProfile(json,id);
             if(string.IsNullOrWhiteSpace(profile.Name)) throw new InvalidDataException(Strings.PlayerProfileUnavailable);
+            profiles?.TrySaveStats(id,json,DateTimeOffset.UtcNow);
             return new(id,profile.Name);
         }
         catch(HttpRequestException ex) when(ex.StatusCode==HttpStatusCode.NotFound)

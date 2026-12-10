@@ -914,13 +914,13 @@
     <value>公式サイトの現在スコアから算出</value>
   </data>
   <data name="ScoreNavigationTitle" xml:space="preserve">
-    <value>{0} - スコア - {1}</value>
+    <value>{0} - 推移 - {1}</value>
   </data>
   <data name="ScoreType" xml:space="preserve">
     <value>スコアの種類</value>
   </data>
   <data name="Scores" xml:space="preserve">
-    <value>スコア</value>
+    <value>推移</value>
   </data>
   <data name="ScoresReady" xml:space="preserve">
     <value>スコア記録の準備完了</value>
@@ -1409,7 +1409,8 @@
   <data name="StatsDescending" xml:space="preserve"><value>降順</value></data>
   <data name="StatsRecent" xml:space="preserve"><value>過去100戦平均のバトルの傾向</value></data>
   <data name="StatsCareer" xml:space="preserve"><value>全ACT</value></data>
-  <data name="StatsEmpty" xml:space="preserve"><value>更新するとプレイヤーデータを取得します</value></data>
+  <data name="StatsEmpty" xml:space="preserve"><value>プレイヤーデータを読み込めませんでした</value></data>
+  <data name="StatsRetry" xml:space="preserve"><value>再試行</value></data>
   <data name="StatsGames" xml:space="preserve"><value>対戦数</value></data>
   <data name="StatsRate" xml:space="preserve"><value>勝率</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>使用キャラ数</value></data>

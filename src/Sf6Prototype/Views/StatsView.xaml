@@ -137,7 +137,15 @@
     </DataTemplate>
   </UserControl.Resources>
   <Grid>
-    <TextBlock x:Name="Empty" Text="{DynamicResource I18n.StatsEmpty}" Foreground="{StaticResource Ink2}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <StackPanel x:Name="StatsLoading" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+      <ContentControl Style="{StaticResource LoadingSpinner}" Margin="0,0,8,0"/>
+      <TextBlock Text="{DynamicResource I18n.Loading}" Foreground="{StaticResource Ink2}" VerticalAlignment="Center"/>
+    </StackPanel>
+    <StackPanel x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock Text="{DynamicResource I18n.StatsEmpty}" Foreground="{StaticResource Ink2}"/>
+      <Button x:Name="Retry" Content="{DynamicResource I18n.StatsRetry}" Click="Retry_Click" Style="{StaticResource GhostButton}"
+              Foreground="{StaticResource AccentText}" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+    </StackPanel>
     <Grid x:Name="Body" Visibility="Collapsed">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
       <DockPanel>

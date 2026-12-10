@@ -68,6 +68,38 @@ internal static class CachedPagingChecks
             var favoriteRefresh=(Task)Call("SynchronizeAsync")!;
             Check(favoriteRefresh.IsCompletedSuccessfully && history.FavoritesOnly && requests==0 && !coordinator.IsBusy,
                 "Refreshing the favorites view without a session stays local");
+            var tabs=(ListBox)main.FindName("PageTabs");
+            var stats=(StatsView)main.FindName("Stats");
+            bool Visible(string name)=>((UIElement)stats.FindName(name)).Visibility==Visibility.Visible;
+            var attempts=0;
+            coordinator.Started+=request=>
+            {
+                if(request.Operation!=SyncOperation.LoadStats) return;
+                attempts++;
+                Check(Visible("StatsLoading") && !Visible("Empty"),"An uncached stats visit shows loading instead of a refresh instruction");
+            };
+            tabs.SelectedIndex=2;
+            Check(attempts==1 && !coordinator.IsBusy && Visible("Empty") && !Visible("StatsLoading"),
+                "Opening uncached stats automatically tries once and offers retry when the synthetic session is missing");
+            ((Button)stats.FindName("Retry")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(attempts==2 && requests==0,"Retry starts one more stats load without opening a login window");
+            tabs.SelectedIndex=0;
+            var pending=new TaskCompletionSource();
+            var loading=coordinator.RunAsync(new(SyncOperation.LoadHistory),async context=>{await pending.Task;context.Complete();});
+            tabs.SelectedIndex=2;
+            Check(Visible("StatsLoading") && !Visible("Empty"),"Stats waits for an in-flight history load");
+            var fetchedAt=DateTimeOffset.UtcNow;
+            profiles.SaveStats(owner,"""
+                {"pageProps":{"fighter_banner_info":{"personal_info":{"short_id":1234567890,"fighter_id":"Test"}},
+                "play":{"current_season_id":14,"season_ids":[14],"character_league_infos":[],"character_win_rates":[]}}}
+                """,fetchedAt);
+            pending.SetResult();
+            main.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
+            Check(loading.IsCompletedSuccessfully && stats.FetchedAt==fetchedAt && Visible("Body") && attempts==2,
+                "A snapshot saved during history loading satisfies the pending visit even with zero matches");
+            tabs.SelectedIndex=0;tabs.SelectedIndex=2;
+            Check(attempts==2 && requests==0 && Visible("Body") && !Visible("StatsLoading"),
+                "Returning to cached stats does not repeat the request");
             Check(App.DataDirectory=="" && new WindowInteropHelper(main).Handle==IntPtr.Zero,
                 "Cached paging checks use synthetic data and never open the application or a native window");
         }

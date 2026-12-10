@@ -19,14 +19,22 @@ public static class PlayerSearchChecks
         const string id="1234567890";
         var source=new Source {Response="""
             {"pageProps":{"fighter_banner_info":{"personal_info":{"short_id":1234567890,"fighter_id":"玩家甲"}},
-            "play":{"current_season_id":14,"season_ids":[13,14],"character_league_infos":[]}}}
+            "play":{"current_season_id":14,"season_ids":[13,14],"character_league_infos":[],
+            "character_win_rates":[{"character_id":1,"battle_count":12,"win_count":7}],"battle_stats":{"just_parry":0.4}}}}
             """};
         foreach(var input in new[]{"","123","12345678901","12345a7890","0000000000","１２３４５６７８９０","12345 7890"})
             await Fails<ArgumentException>(()=>PlayerLookup.FindAsync(source,input,CancellationToken.None),"Invalid UIDs must not cause requests");
         Check(source.Calls==0,"Invalid input is rejected entirely locally");
-        var player=await PlayerLookup.FindAsync(source,"  "+id+"  ",CancellationToken.None);
-        Check(player==new PlayerIdentity(id,"玩家甲") && source.Calls==1,"One profile request validates UID and resolves nickname, including a player with no ranked characters");
         var root=Path.Combine(Environment.CurrentDirectory,".local","checks",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+        var profiles=new ProfileCache(root);
+        var player=await PlayerLookup.FindAsync(source,"  "+id+"  ",CancellationToken.None,profiles);
+        Check(player==new PlayerIdentity(id,"玩家甲") && source.Calls==1,"One profile request validates UID and resolves nickname, including a player with no ranked characters");
+        var stats=profiles.Stats(id);
+        Check(stats is {Owner:id,Act:14,Overall.Matches:12,Overall.Wins:7} && stats.Metrics["just_parry"]==0.4 &&
+            profiles.Scores(id)==null,"Searching makes the returned stats available without settling ranked scores");
+        source.Response=source.Response.Replace("character_win_rates","missing_rates");
+        Check(await PlayerLookup.FindAsync(source,id,CancellationToken.None,profiles)==player &&
+            profiles.Stats(id)?.FetchedAt==stats!.FetchedAt,"Missing optional stats preserve both lookup and the previous snapshot");
         var history=new PlayerSearchHistory(root);history.Remember(player);
         history.Remember(new("9999999999","玩家乙"));history.Remember(player with {Name="新昵称"});
         var reopened=new PlayerSearchHistory(root);

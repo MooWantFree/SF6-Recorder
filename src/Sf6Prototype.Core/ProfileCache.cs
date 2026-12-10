@@ -66,9 +66,9 @@ public sealed class ProfileCache(string directory)
         var stats = PlayStats.Parse(json, owner, fetchedAt);
         AtomicFile.WriteText(StatsPath(owner), JsonSerializer.Serialize(stats));
     }
-    private void TrySaveStats(string owner, string json, DateTimeOffset fetchedAt)
+    internal void TrySaveStats(string owner, string json, DateTimeOffset fetchedAt)
     {
-        // An optional stats section must never block a score settlement.
+        // Optional stats must never block player lookup or score settlement.
         try { SaveStats(owner, json, fetchedAt); }
         catch (Exception e) when (e is not OutOfMemoryException) { Diagnostics.Write("profile", "save_stats", e); }
     }

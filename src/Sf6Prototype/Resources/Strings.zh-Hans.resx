@@ -914,13 +914,13 @@
     <value>按官网当前分数计算</value>
   </data>
   <data name="ScoreNavigationTitle" xml:space="preserve">
-    <value>{0} - 分数 - {1}</value>
+    <value>{0} - 趋势 - {1}</value>
   </data>
   <data name="ScoreType" xml:space="preserve">
     <value>分数类型</value>
   </data>
   <data name="Scores" xml:space="preserve">
-    <value>分数</value>
+    <value>趋势</value>
   </data>
   <data name="ScoresReady" xml:space="preserve">
     <value>分数记录已准备</value>
@@ -1409,7 +1409,8 @@
   <data name="StatsDescending" xml:space="preserve"><value>降序</value></data>
   <data name="StatsRecent" xml:space="preserve"><value>趋势（最近100场战斗）</value></data>
   <data name="StatsCareer" xml:space="preserve"><value>全部 ACT</value></data>
-  <data name="StatsEmpty" xml:space="preserve"><value>刷新以获取该玩家的数据</value></data>
+  <data name="StatsEmpty" xml:space="preserve"><value>暂时无法加载该玩家的数据</value></data>
+  <data name="StatsRetry" xml:space="preserve"><value>重试</value></data>
   <data name="StatsGames" xml:space="preserve"><value>对战场次</value></data>
   <data name="StatsRate" xml:space="preserve"><value>胜率</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>使用角色数</value></data>

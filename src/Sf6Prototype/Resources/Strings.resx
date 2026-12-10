@@ -914,13 +914,13 @@ Backup before import: {1}</value>
     <value>Calculated from the official current score</value>
   </data>
   <data name="ScoreNavigationTitle" xml:space="preserve">
-    <value>{0} - Scores - {1}</value>
+    <value>{0} - Trends - {1}</value>
   </data>
   <data name="ScoreType" xml:space="preserve">
     <value>Score type</value>
   </data>
   <data name="Scores" xml:space="preserve">
-    <value>Scores</value>
+    <value>Trends</value>
   </data>
   <data name="ScoresReady" xml:space="preserve">
     <value>Score records ready</value>
@@ -1409,7 +1409,8 @@ The saved sign-in will be removed from this device. Local match records will be 
   <data name="StatsDescending" xml:space="preserve"><value>Descending</value></data>
   <data name="StatsRecent" xml:space="preserve"><value>Trends (past 100 battles)</value></data>
   <data name="StatsCareer" xml:space="preserve"><value>All ACTs</value></data>
-  <data name="StatsEmpty" xml:space="preserve"><value>Refresh to load this player’s stats.</value></data>
+  <data name="StatsEmpty" xml:space="preserve"><value>Player stats are unavailable.</value></data>
+  <data name="StatsRetry" xml:space="preserve"><value>Retry</value></data>
   <data name="StatsGames" xml:space="preserve"><value>Matches</value></data>
   <data name="StatsRate" xml:space="preserve"><value>Win rate</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>Characters played</value></data>

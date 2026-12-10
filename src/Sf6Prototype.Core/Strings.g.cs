@@ -528,6 +528,7 @@ public static class Strings
     public static string StatsRate => Localization.Get(nameof(StatsRate));
     public static string StatsReceived => Localization.Get(nameof(StatsReceived));
     public static string StatsRecent => Localization.Get(nameof(StatsRecent));
+    public static string StatsRetry => Localization.Get(nameof(StatsRetry));
     public static string StatsReversal => Localization.Get(nameof(StatsReversal));
     public static string StatsReversalHeader => Localization.Get(nameof(StatsReversalHeader));
     public static string StatsRush => Localization.Get(nameof(StatsRush));

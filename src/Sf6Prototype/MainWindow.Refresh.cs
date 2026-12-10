@@ -15,7 +15,11 @@ public partial class MainWindow
         if (_busy || _preparingViews > 0 || !_ready || _exitRequested || _stoppingRefresh) return Task.CompletedTask;
         if (PageTabs.SelectedIndex == 2)
         {
-            if (intent != PlayerLoadIntent.Refresh || App.Capture) return Task.CompletedTask;
+            if (App.Capture || !_navigation.Current.IsValid) return Task.CompletedTask;
+            if (intent == PlayerLoadIntent.Initial)
+                return Stats.FetchedAt != null ? Task.CompletedTask :
+                    _sync.RunAsync(new(SyncOperation.LoadStats, Quiet:true), RefreshStatsAsync);
+            if (intent != PlayerLoadIntent.Refresh) return Task.CompletedTask;
             return Stats.FilteredMatchups is { } selection ? Stats.SelectMatchupsAsync(selection.Act, selection.Mode, refresh:true)
                 : _sync.RunAsync(new(SyncOperation.ManualRefresh), RefreshStatsAsync);
         }
@@ -89,7 +93,11 @@ public partial class MainWindow
             context.Complete();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception ex) { context.Fail(ex); ReportError(ex); }
+        catch (Exception ex)
+        {
+            context.Fail(ex);
+            if (target.CanPublish(CurrentRefreshView(), token) && PageTabs.SelectedIndex == 2) ReportError(ex);
+        }
     }
 
     private RefreshViewTarget? CurrentRefreshView() =>

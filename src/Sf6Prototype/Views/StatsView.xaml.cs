@@ -11,15 +11,31 @@ public partial class StatsView : UserControl
     private PlayStats? _stats;
     private SeasonMatchups? _filtered;
     private bool _bindingFilters;
+    private bool _busy;
     private Button _sortBy = null!;
     private bool _descending = true;
     private int? _fighter;
     private sealed record Choice<T>(T Id, string Label);
     public event Func<int,MatchupMode,Task<SeasonMatchups?>>? MatchupsRequested;
     public event Action? ScopeChanged;
+    public event Action? RetryRequested;
     public SeasonMatchups? FilteredMatchups => Sections.SelectedIndex == 0 ? _filtered : null;
     public DateTimeOffset? FetchedAt => FilteredMatchups?.FetchedAt ?? _stats?.FetchedAt;
-    public void SetBusy(bool busy) => SeasonPicker.IsEnabled = ModePicker.IsEnabled = !busy;
+    public void SetBusy(bool busy)
+    {
+        _busy = busy;
+        SeasonPicker.IsEnabled = ModePicker.IsEnabled = !busy;
+        UpdateVisibility();
+    }
+
+    private void UpdateVisibility()
+    {
+        StatsLoading.Visibility = Show(_stats == null && _busy);
+        Empty.Visibility = Show(_stats == null && !_busy);
+        Body.Visibility = Show(_stats != null);
+    }
+
+    private void Retry_Click(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();
 
     public StatsView() => InitializeComponent();
 
@@ -63,8 +79,7 @@ public partial class StatsView : UserControl
         }
         _stats = stats;
         if (stats == null || (_filtered != null && !stats.AvailableSeasons.Contains(_filtered.Act))) _filtered = null;
-        Empty.Visibility = Show(stats == null);
-        Body.Visibility = Show(stats != null);
+        UpdateVisibility();
         if (stats != null)
         {
             _bindingFilters = true;

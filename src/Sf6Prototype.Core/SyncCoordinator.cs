@@ -1,6 +1,6 @@
 namespace Sf6Prototype;
 
-public enum SyncOperation { ManualRefresh, AutomaticRefresh, LoadHistory, Login, PlayerLookup, CharacterNames }
+public enum SyncOperation { ManualRefresh, AutomaticRefresh, LoadHistory, Login, PlayerLookup, CharacterNames, LoadStats }
 public enum SyncOutcome { Incomplete, Completed, Cancelled, Failed }
 public sealed record SyncRequest(SyncOperation Operation, bool Quiet = false, bool Background = false, bool SilentCancellation = false)
 {

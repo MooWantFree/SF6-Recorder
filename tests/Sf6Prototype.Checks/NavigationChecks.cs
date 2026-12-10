@@ -56,7 +56,7 @@ public static class NavigationChecks
         navigation.RememberView(guestView);
         navigation.Visit(third);navigation.RememberView(navigation.View with {PageIndex=0});navigation.SelectCategory("custom");
         Check(navigation.BackHistory.Select(e=>e.Player.Id).SequenceEqual([guest.Id,home.Id]) && navigation.BackHistory.Select(e=>e.Steps).SequenceEqual([1,2]),"Back menus list nearest visits first with direct-jump distances");
-        Check(navigation.BackHistory[1].Title=="Me - 战绩 - 收藏" && navigation.BackHistory[0].Title=="Opponent - 分数 - MR","History titles describe the saved player and actual page/filter rather than the current page");
+        Check(navigation.BackHistory[1].Title=="Me - 战绩 - 收藏" && navigation.BackHistory[0].Title=="Opponent - 趋势 - MR","History titles describe the saved player and actual page/filter rather than the current page");
         navigation.Back(2);
         Check(navigation.IsHome && !navigation.CanGoBack && navigation.ForwardHistory.Select(e=>e.Player.Id).SequenceEqual([guest.Id,third.Id]),"Jumping back multiple entries constructs the forward path in browser order");
         Check(navigation.ForwardHistory[1].Title=="Third - 战绩 - 比赛间","Forward menus preserve the mode from the page being left");

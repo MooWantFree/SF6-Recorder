@@ -116,6 +116,7 @@ public partial class MainWindow : ChromeWindow
         History.TagsChanged += ()=>ReloadLocal(preserveViewport:true,refreshImages:false);
         Scores.DataRequested += () => _ = EnsureScoreRangeAsync();
         Stats.MatchupsRequested += LoadMatchupsAsync;
+        Stats.RetryRequested += () => _ = EnsureCurrentViewAsync();
         Stats.ScopeChanged += () => { if (_ready && PageTabs.SelectedIndex == 2) RefreshViewedPlayerUi(); };
         PreviewMouseDown += async (_,e) =>
         {
@@ -606,6 +607,7 @@ public partial class MainWindow : ChromeWindow
             ClosePlayerSearch();
             if(_navigation.Current.Id==player.Id)
             {
+                if(PageTabs.SelectedIndex==2) Stats.Reload(_archive);
                 RefreshViewedPlayerUi();
                 await BeginLoadAsync(PageTabs.SelectedIndex == 1 ? PlayerLoadIntent.ScoreRange : PlayerLoadIntent.Initial);
                 return;
@@ -623,7 +625,7 @@ public partial class MainWindow : ChromeWindow
         try
         {
             using var client=CreateClient(session);
-            var player=await PlayerLookup.FindAsync(client,id,token);context.Complete();return player;
+            var player=await PlayerLookup.FindAsync(client,id,token,_profiles);context.Complete();return player;
         }
         catch(OperationCanceledException) when(token.IsCancellationRequested) {return null;}
         catch(Exception ex)
@@ -766,8 +768,15 @@ public partial class MainWindow : ChromeWindow
         if(!_ready || _restoringView || _exitRequested || _stoppingRefresh || App.Capture) return;
         var version=++_viewLoadVersion;var navigationVersion=_navigationVersion;
         // Filters update locally now; the newest view gets its turn after active work finishes.
-        if(_busy) await _sync.PendingWork;
+        var waited=_busy;
+        if(waited) await _sync.PendingWork;
         if(version!=_viewLoadVersion || navigationVersion!=_navigationVersion || _busy || _exitRequested) return;
+        // The preceding history load may have saved the same player's play response.
+        if(waited && PageTabs.SelectedIndex==2 && Stats.FetchedAt==null)
+        {
+            Stats.Reload(_archive);
+            RefreshViewedPlayerUi();
+        }
         await BeginLoadAsync(PageTabs.SelectedIndex == 1 ? PlayerLoadIntent.ScoreRange : PlayerLoadIntent.Initial);
     }
 
@@ -897,7 +906,7 @@ public partial class MainWindow : ChromeWindow
         _restoringView=true;
         try { HideNotice(); PageTabs.SelectedIndex=_navigation.View.PageIndex; ReloadLocal(restoredView:_navigation.View); }
         finally { _restoringView=false; }
-        if(PageTabs.SelectedIndex==1) _=EnsureScoreRangeAsync();
+        if(PageTabs.SelectedIndex is 1 or 2) _=EnsureCurrentViewAsync();
     }
 
     private void OpenPlayerRanks(PlayerIdentity player)
