@@ -11,6 +11,8 @@ public record SavedSession(string AccountId, string AccountName, string UserAgen
 {
     // Older encrypted sessions start at Guid.Empty until their first update.
     public Guid Revision { get; init; }
+    public DateTimeOffset? LastSignInUtc { get; init; }
+    public bool SignInRequired { get; init; }
 }
 
 public sealed class CookieVault(string directory)
@@ -18,25 +20,55 @@ public sealed class CookieVault(string directory)
     private readonly string _path = Path.Combine(directory, "session.dpapi");
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("SF6.LocalSession.v1");
     private static readonly object FileGate = new();
+    public event Action? SignInRequiredChanged;
     public SavedSession? Load()
     {
         lock (FileGate) return ReadActive();
     }
 
-    // Explicit sign-in and activation select the current account and invalidate old clients.
+    // Only the completed interactive sign-in sets this timestamp. Account switching,
+    // cookie rotation and successful background validation preserve it.
     public SavedSession Save(SavedSession session)
     {
-        lock (FileGate) return WriteActive(session);
+        lock (FileGate) return WriteActive(session with { LastSignInUtc = DateTimeOffset.UtcNow, SignInRequired = false });
+    }
+
+    public SavedSession? LoadForStartup()
+    {
+        var session = Load();
+        if (session is not { LastSignInUtc: null, SignInRequired: false }) return session;
+        // Older builds kept only the last UI status. Ignore it after a newer
+        // session write or an account change, and never infer a sign-in date.
+        var path = Path.Combine(directory, "status.json");
+        if (!File.Exists(path)) return session;
+        try
+        {
+            using var status = JsonDocument.Parse(File.ReadAllBytes(path));
+            var root = status.RootElement;
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("stage", out var stage) && stage.GetString() == "login_required" &&
+                root.TryGetProperty("accountId", out var id) && id.GetString() == session.AccountId &&
+                root.TryGetProperty("updatedAt", out var at) && at.TryGetDateTimeOffset(out var updated) &&
+                updated.UtcDateTime >= File.GetLastWriteTimeUtc(_path) &&
+                updated.UtcDateTime >= File.GetLastWriteTimeUtc(AccountPath(session.AccountId)))
+                return TryUpdate(session, session with { SignInRequired = true }) ?? Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        { Diagnostics.Write("session", "restore_status_failed", ex); }
+        return session;
     }
 
     internal SavedSession? TryUpdate(SavedSession original, SavedSession updated)
     {
+        SavedSession saved;
         lock (FileGate)
         {
             if (updated.AccountId != original.AccountId || ReadActive() is not { } active ||
                 active.AccountId != original.AccountId || active.Revision != original.Revision) return null;
-            return WriteActive(updated);
+            saved = WriteActive(updated with { LastSignInUtc = active.LastSignInUtc });
         }
+        if (saved.SignInRequired != original.SignInRequired) SignInRequiredChanged?.Invoke();
+        return saved;
     }
 
     // Commit the account file first. If writing the selector fails, the old selection
@@ -50,8 +82,10 @@ public sealed class CookieVault(string directory)
         {
             var encrypted = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
             Directory.CreateDirectory(Path.Combine(directory, "Accounts"));
-            File.WriteAllBytes(accountPath + ".tmp", encrypted); File.Move(accountPath + ".tmp", accountPath, true);
-            File.WriteAllBytes(_path + ".tmp", encrypted); File.Move(_path + ".tmp", _path, true);
+            File.WriteAllBytes(accountPath + ".tmp", encrypted);
+            AtomicFile.Commit(accountPath + ".tmp", accountPath);
+            File.WriteAllBytes(_path + ".tmp", encrypted);
+            AtomicFile.Commit(_path + ".tmp", _path);
             return session;
         }
         finally { CryptographicOperations.ZeroMemory(plain); }

@@ -6,6 +6,7 @@ public static class Strings
 {
     public static string Account => Localization.Get(nameof(Account));
     public static string AccountChanged => Localization.Get(nameof(AccountChanged));
+    public static string AccountSessionExpired => Localization.Get(nameof(AccountSessionExpired));
     public static string AccountSignedOut => Localization.Get(nameof(AccountSignedOut));
     public static string AccountSwitched => Localization.Get(nameof(AccountSwitched));
     public static string ActivatePlayerSearch => Localization.Get(nameof(ActivatePlayerSearch));
@@ -16,6 +17,8 @@ public static class Strings
     public static string All => Localization.Get(nameof(All));
     public static string AllCharacters => Localization.Get(nameof(AllCharacters));
     public static string AllDates => Localization.Get(nameof(AllDates));
+    public static string AllowPasswordSaving => Localization.Get(nameof(AllowPasswordSaving));
+    public static string AllowSavingNextTime => Localization.Get(nameof(AllowSavingNextTime));
     public static string AllTagsDropdown => Localization.Get(nameof(AllTagsDropdown));
     public static string AllTagsMatch => Localization.Get(nameof(AllTagsMatch));
     public static string AnyOpponent => Localization.Get(nameof(AnyOpponent));
@@ -71,11 +74,15 @@ public static class Strings
     public static string ChooseDifferentDatabase => Localization.Get(nameof(ChooseDifferentDatabase));
     public static string Clear => Localization.Get(nameof(Clear));
     public static string ClearFilters => Localization.Get(nameof(ClearFilters));
+    public static string ClearPasswordsConfirmation => Localization.Get(nameof(ClearPasswordsConfirmation));
+    public static string ClearPasswordsFailed => Localization.Get(nameof(ClearPasswordsFailed));
     public static string ClearPlayerUid => Localization.Get(nameof(ClearPlayerUid));
+    public static string ClearSavedPasswords => Localization.Get(nameof(ClearSavedPasswords));
     public static string ClickAgainToStop => Localization.Get(nameof(ClickAgainToStop));
     public static string ClipboardUnavailable => Localization.Get(nameof(ClipboardUnavailable));
     public static string Close => Localization.Get(nameof(Close));
     public static string CloseActionSaveFailed => Localization.Get(nameof(CloseActionSaveFailed));
+    public static string CloseLoginFirst => Localization.Get(nameof(CloseLoginFirst));
     public static string CloseOverlayWindow => Localization.Get(nameof(CloseOverlayWindow));
     public static string CloseWindow => Localization.Get(nameof(CloseWindow));
     public static string CloseWindowQuestion => Localization.Get(nameof(CloseWindowQuestion));
@@ -135,6 +142,7 @@ public static class Strings
     public static string FavoritesNavigationTitle => Localization.Get(nameof(FavoritesNavigationTitle));
     public static string FilterOpponentReplay => Localization.Get(nameof(FilterOpponentReplay));
     public static string FindPlayerShortcut => Localization.Get(nameof(FindPlayerShortcut));
+    public static string FinishSignIn => Localization.Get(nameof(FinishSignIn));
     public static string FiveMinutes => Localization.Get(nameof(FiveMinutes));
     public static string FiveSeconds => Localization.Get(nameof(FiveSeconds));
     public static string FocusLatestMatch => Localization.Get(nameof(FocusLatestMatch));
@@ -190,13 +198,16 @@ public static class Strings
     public static string LastFifty => Localization.Get(nameof(LastFifty));
     public static string LastHundred => Localization.Get(nameof(LastHundred));
     public static string LastMonth => Localization.Get(nameof(LastMonth));
+    public static string LastSignIn => Localization.Get(nameof(LastSignIn));
     public static string LastTwenty => Localization.Get(nameof(LastTwenty));
     public static string LatestScore => Localization.Get(nameof(LatestScore));
     public static string Loading => Localization.Get(nameof(Loading));
     public static string LoadingCharacterRanks => Localization.Get(nameof(LoadingCharacterRanks));
     public static string LoadingMatches => Localization.Get(nameof(LoadingMatches));
     public static string LoadingScores => Localization.Get(nameof(LoadingScores));
+    public static string LoginPasswords => Localization.Get(nameof(LoginPasswords));
     public static string LoginPopupFailed => Localization.Get(nameof(LoginPopupFailed));
+    public static string LoginRefreshShortcut => Localization.Get(nameof(LoginRefreshShortcut));
     public static string LoginSaveFailed => Localization.Get(nameof(LoginSaveFailed));
     public static string LoginToLoad => Localization.Get(nameof(LoginToLoad));
     public static string LoginVerificationPage => Localization.Get(nameof(LoginVerificationPage));
@@ -260,6 +271,7 @@ public static class Strings
     public static string NoScores => Localization.Get(nameof(NoScores));
     public static string NoSearchHistory => Localization.Get(nameof(NoSearchHistory));
     public static string NoSeasonMr => Localization.Get(nameof(NoSeasonMr));
+    public static string NotSignedIn => Localization.Get(nameof(NotSignedIn));
     public static string NoUpdatePackage => Localization.Get(nameof(NoUpdatePackage));
     public static string NoUpdates => Localization.Get(nameof(NoUpdates));
     public static string Off => Localization.Get(nameof(Off));
@@ -322,6 +334,9 @@ public static class Strings
     public static string PageNotVerified => Localization.Get(nameof(PageNotVerified));
     public static string Pages => Localization.Get(nameof(Pages));
     public static string PagesReadSuffix => Localization.Get(nameof(PagesReadSuffix));
+    public static string PasswordPreferenceFailed => Localization.Get(nameof(PasswordPreferenceFailed));
+    public static string PasswordSavingHelp => Localization.Get(nameof(PasswordSavingHelp));
+    public static string PasswordSavingOffHint => Localization.Get(nameof(PasswordSavingOffHint));
     public static string PeakMr => Localization.Get(nameof(PeakMr));
     public static string PinOverlay => Localization.Get(nameof(PinOverlay));
     public static string Player => Localization.Get(nameof(Player));
@@ -429,6 +444,7 @@ public static class Strings
     public static string SavedCharacterNamesReady => Localization.Get(nameof(SavedCharacterNamesReady));
     public static string SavedCharacterNamesSignIn => Localization.Get(nameof(SavedCharacterNamesSignIn));
     public static string SavedLoadingCharacterNames => Localization.Get(nameof(SavedLoadingCharacterNames));
+    public static string SavedPasswordsCleared => Localization.Get(nameof(SavedPasswordsCleared));
     public static string SavedWaitingCharacterNames => Localization.Get(nameof(SavedWaitingCharacterNames));
     public static string SavingRecords => Localization.Get(nameof(SavingRecords));
     public static string ScoreEstimateExplanation => Localization.Get(nameof(ScoreEstimateExplanation));
@@ -479,9 +495,13 @@ public static class Strings
     public static string SignInCancelledLocal => Localization.Get(nameof(SignInCancelledLocal));
     public static string SignInCapcom => Localization.Get(nameof(SignInCapcom));
     public static string SignInFirst => Localization.Get(nameof(SignInFirst));
+    public static string SignInPasswordPrompt => Localization.Get(nameof(SignInPasswordPrompt));
+    public static string SignInSucceeded => Localization.Get(nameof(SignInSucceeded));
+    public static string SignInToSyncHistory => Localization.Get(nameof(SignInToSyncHistory));
     public static string SignOut => Localization.Get(nameof(SignOut));
     public static string SignOutAccount => Localization.Get(nameof(SignOutAccount));
     public static string SignOutConfirmation => Localization.Get(nameof(SignOutConfirmation));
+    public static string SkipPasswordSaving => Localization.Get(nameof(SkipPasswordSaving));
     public static string StatsAchievements => Localization.Get(nameof(StatsAchievements));
     public static string StatsAiRank => Localization.Get(nameof(StatsAiRank));
     public static string StatsAiWins => Localization.Get(nameof(StatsAiWins));

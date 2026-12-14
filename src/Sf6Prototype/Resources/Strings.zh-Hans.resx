@@ -511,6 +511,21 @@
   <data name="LoadingScores" xml:space="preserve">
     <value>正在加载分数</value>
   </data>
+  <data name="AllowPasswordSaving" xml:space="preserve"><value>允许保存密码</value></data>
+  <data name="PasswordSavingHelp" xml:space="preserve"><value>在登录页关闭密码保存后，WebView2 仍可自动填入已保存的密码。</value></data>
+  <data name="PasswordPreferenceFailed" xml:space="preserve"><value>未能更改密码保存设置。</value></data>
+  <data name="LoginPasswords" xml:space="preserve"><value>登录密码</value></data>
+  <data name="ClearSavedPasswords" xml:space="preserve"><value>清除已保存密码</value></data>
+  <data name="ClearPasswordsConfirmation" xml:space="preserve"><value>清除本应用登录窗口保存的所有账号密码？当前登录状态、战绩和其他浏览器中的密码将保留。</value></data>
+  <data name="SavedPasswordsCleared" xml:space="preserve"><value>已清除保存的密码。</value></data>
+  <data name="ClearPasswordsFailed" xml:space="preserve"><value>未能清除已保存的密码，请重试。</value></data>
+  <data name="CloseLoginFirst" xml:space="preserve"><value>请先关闭登录窗口，再清除密码。</value></data>
+  <data name="FinishSignIn" xml:space="preserve"><value>完成</value></data>
+  <data name="SignInSucceeded" xml:space="preserve"><value>登录成功</value></data>
+  <data name="SignInPasswordPrompt" xml:space="preserve"><value>如有保存密码的提示，请先选择是否保存，再点「完成」。</value></data>
+  <data name="PasswordSavingOffHint" xml:space="preserve"><value>现在开启密码保存，将从下次登录起生效。&#10;刚才输入的密码无法在登录后保存。</value></data>
+  <data name="AllowSavingNextTime" xml:space="preserve"><value>下次允许保存密码</value></data>
+  <data name="SkipPasswordSaving" xml:space="preserve"><value>暂不开启</value></data>
   <data name="LoginPopupFailed" xml:space="preserve">
     <value>登录弹窗未能打开, 请重试</value>
   </data>
@@ -853,6 +868,7 @@
   <data name="RefreshReminder" xml:space="preserve">
     <value>更新提醒</value>
   </data>
+  <data name="LoginRefreshShortcut" xml:space="preserve"><value>刷新 · F5 或 Ctrl+R</value></data>
   <data name="RefreshShortcut" xml:space="preserve">
     <value>刷新 · Ctrl+R</value>
   </data>
@@ -973,6 +989,18 @@
   <data name="SelectedTagsCount" xml:space="preserve">
     <value>标签 · {0} ▾</value>
   </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>尚未登录</value>
+  </data>
+  <data name="SignInToSyncHistory" xml:space="preserve">
+    <value>登录 CAPCOM ID 后即可同步最新战绩。</value>
+  </data>
+  <data name="AccountSessionExpired" xml:space="preserve">
+    <value>登录已失效</value>
+  </data>
+  <data name="LastSignIn" xml:space="preserve">
+    <value>上次登录  {0}</value>
+  </data>
   <data name="SessionExpired" xml:space="preserve">
     <value>登录已失效, 请重新登录</value>
   </data>
@@ -1033,7 +1061,7 @@
   <data name="SignOutConfirmation" xml:space="preserve">
     <value>是否登出「{0}」？
 
-将移除此设备保存的登录, 本地战绩保留</value>
+本地战绩和已保存的密码会保留。可在「设置 → 数据」中清除密码。</value>
   </data>
   <data name="SignedOutLocalKept" xml:space="preserve">
     <value>账号已登出, 本地战绩已保留</value>

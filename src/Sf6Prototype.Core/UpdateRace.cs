@@ -62,8 +62,9 @@ internal static class UpdateRace
 
     // Race only if the preferred connection has failed or stalled. A working
     // connection keeps its chance to finish while the alternatives warm up.
-    internal static async Task<(string Prefix, T Value)> FirstAsync<T>(IReadOnlyList<string> routes, bool preferFirst,
-        Func<string, CancellationToken, Task<T>> fetch, CancellationToken token, bool checking = false)
+    internal static async Task<(string Prefix, T Value)> SelectAsync<T>(IReadOnlyList<string> routes, bool preferFirst,
+        Func<string, CancellationToken, Task<T>> fetch, CancellationToken token, bool checking = false,
+        Comparison<T>? compare = null)
     {
         token.ThrowIfCancellationRequested();
         if (routes.Count == 1) return (routes[0], await fetch(routes[0], token).ConfigureAwait(false));
@@ -81,18 +82,36 @@ internal static class UpdateRace
                 return await first.ConfigureAwait(false);
 
             foreach (var route in routes.Skip(1)) pending.Add(Run(route));
+            (string Prefix, T Value)? best = null;
             while (pending.Count > 0)
             {
                 var done = await Task.WhenAny(pending).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 pending.Remove(done);
-                try { return await done.ConfigureAwait(false); }
+                (string Prefix, T Value) candidate;
+                try { candidate = await done.ConfigureAwait(false); }
                 catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or InvalidDataException or JsonException)
                 {
                     if (checking && done == first && routes[0] == "" && AuthoritativeFailure(ex)) throw;
+                    continue;
+                }
+                if (compare == null) return candidate;
+
+                // A fast /latest response may be stale. Give the remaining routes
+                // one shared window, without extending it for each new result.
+                if (best is not { } current)
+                {
+                    best = candidate;
+                    race.CancelAfter(TimeSpan.FromSeconds(2));
+                }
+                else
+                {
+                    var order = compare(candidate.Value, current.Value);
+                    if (order > 0 || (order == 0 && candidate.Prefix == "")) best = candidate;
                 }
             }
-            return await first.ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return best ?? await first.ConfigureAwait(false);
         }
         finally
         {

@@ -133,6 +133,60 @@ public static class GitHubUpdateChecks
             catch(InvalidDataException) {Check(requests.Count==0,"Unsupported installation channels fail before requesting an update feed");}
         }
         foreach (var mode in new[]{UpdateSource.Automatic, UpdateSource.Mirrors})
+        foreach (var (installed,fast,slow) in new[]{("0.0.9","0.0.9","0.0.10"),("0.0.8","0.0.9","0.0.10"),("0.0.9","0.0.10","0.0.9")})
+        {
+            var settings = new ConnectionSettings { UpdateSource=mode, UpdateMirrors="fast.test\nslow.test" };
+            var confirmed = false;
+            using var client = new HttpClient(new ReplyHandler(async (request,ct) =>
+            {
+                var uri = request.RequestUri!;
+                if (uri.Host == "github.com") throw new HttpRequestException("Offline");
+                if (uri.AbsolutePath.Contains("/latest/"))
+                {
+                    if (uri.Host == "slow.test") await Task.Delay(50,ct);
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content=new StringContent(Feed(uri.Host=="fast.test" ? fast : slow)) };
+                }
+                confirmed = uri.Host == (fast=="0.0.10" ? "slow.test" : "fast.test") &&
+                    uri.AbsolutePath.EndsWith("/download/v0.0.10/releases.win.json");
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content=new StringContent(Feed("0.0.10")) };
+            }));
+            var result = await GitHubUpdates.CheckAsync(client,Locator(installed),CancellationToken.None,settings);
+            Check(result.Release?.Tag=="v0.0.10" && confirmed,
+                $"{mode}: select the newest numeric version and independently confirm it (installed {installed}, fast {fast}, slow {slow})");
+        }
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+        {
+            var mirrorStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var client = new HttpClient(new ReplyHandler(async (request,ct) =>
+            {
+                var uri = request.RequestUri!;
+                if (uri.Host == "github.com" && uri.AbsolutePath.EndsWith("/latest"))
+                {
+                    await mirrorStarted.Task.WaitAsync(ct);
+                    await Task.Delay(50,ct);
+                    return new HttpResponseMessage(HttpStatusCode.OK) {
+                        RequestMessage=new(HttpMethod.Get,GitHubUpdates.RepositoryUrl+"/releases/tag/v0.0.10") };
+                }
+                if (uri.Host=="mirror.test") mirrorStarted.TrySetResult();
+                return new HttpResponseMessage(HttpStatusCode.OK) {
+                    Content=new StringContent(Feed(uri.Host=="mirror.test" ? "0.0.9" : "0.0.10")) };
+            }));
+            var result = await GitHubUpdates.CheckAsync(client,Locator("0.0.9"),timeout.Token,
+                new() {UpdateSource=UpdateSource.Automatic, UpdateMirrors="mirror.test"});
+            Check(result.Release?.Tag=="v0.0.10","A delayed GitHub response can supersede a stale mirror after fallback starts");
+        }
+        using (var cancel = new CancellationTokenSource())
+        {
+            var check = UpdateRace.SelectAsync(["fast","slow"],false,async (route,ct) =>
+            {
+                if (route=="slow") await Task.Delay(Timeout.Infinite,ct);
+                return 1;
+            },cancel.Token,checking:true,compare:static (a,b)=>a.CompareTo(b));
+            cancel.Cancel();
+            try { await check; throw new Exception("A cached feed masked caller cancellation"); }
+            catch (OperationCanceledException) { count++; }
+        }
+        foreach (var mode in new[]{UpdateSource.Automatic, UpdateSource.Mirrors})
         foreach (var channel in new[]{GitHubUpdates.SelfContainedChannel, GitHubUpdates.FrameworkDependentChannel})
         {
             var settings = new ConnectionSettings {UpdateSource=mode, UpdateMirrors="slow.test\nfast.test/prefix\nother.test"};
@@ -159,7 +213,7 @@ public static class GitHubUpdateChecks
             Check(release.Tag == "v0.0.3" && release.Page.AbsoluteUri == GitHubUpdates.RepositoryUrl+"/releases/tag/v0.0.3" &&
                 urls.Any(u=>u.AbsoluteUri == $"https://fast.test/prefix/{GitHubUpdates.RepositoryUrl}/releases/latest/download/releases.{channel}.json") &&
                 urls.Any(u=>u.Host == "other.test" && u.AbsolutePath.EndsWith($"/download/v0.0.3/releases.{channel}.json")),
-                "The fastest mirror supplies the feed, independently checked at the pinned version");
+                "A valid mirror feed is independently checked at the pinned version even when another mirror stalls");
             await GitHubUpdates.DownloadAsync(client,release,locator,new Progress<int>(),CancellationToken.None,settings);
             Check(urls.Any(u=>u.Host == "fast.test" && u.AbsolutePath.EndsWith("/download/v0.0.3/"+release.Package.TargetFullRelease.FileName)) &&
                 cancelled == 3 && urls.Any(u=>u.Host=="github.com") == (mode == UpdateSource.Automatic),
@@ -202,7 +256,7 @@ public static class GitHubUpdateChecks
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
         {
             var slowCancelled=false;
-            var result=await UpdateRace.FirstAsync(["","mirror"],true,async (route,ct)=>
+            var result=await UpdateRace.SelectAsync(["","mirror"],true,async (route,ct)=>
             {
                 if (route == "")
                 {

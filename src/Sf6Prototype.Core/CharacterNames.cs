@@ -189,10 +189,5 @@ public sealed class CharacterNames
         _characters=updated;
         Revision++;
     }
-    public static string PagePath(string owner,string language)
-    {
-        if(owner.Length!=10 || !owner.All(char.IsAsciiDigit)) throw new ArgumentException(Strings.InvalidPlayerUid);
-        var prefix=language switch {"en"=>"", "zh-Hans"=>"zh-hans/", "zh-Hant"=>"zh-hant/", "ja"=>"ja-jp/", _=>throw new ArgumentException(Strings.InvalidLanguage)};
-        return $"/6/buckler/{prefix}profile/{owner}/play";
-    }
+    public static string PagePath(string owner,string language) => BucklerClient.ProfilePath(owner,language) + "/play";
 }

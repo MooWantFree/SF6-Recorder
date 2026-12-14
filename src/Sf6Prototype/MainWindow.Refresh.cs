@@ -150,7 +150,7 @@ public partial class MainWindow
                 token.ThrowIfCancellationRequested();
                 SetStatus("login_needed", Strings.CompleteCapcomSignIn);
                 ProgressStage(Strings.WaitingForSignIn);
-                session = await LoginWindow.SignInAsync(this, _settings, _vault);
+                session = await LoginWindow.SignInAsync(this, _settings, _vault, ChangePasswordSaving);
                 token.ThrowIfCancellationRequested();
                 if (session == null) { SetStatus("login_cancelled", Strings.SignInCancelled); return; }
                 BindSignedInAccount(session, preserveView:session.AccountId == _settings.PlayerId);
@@ -175,7 +175,7 @@ public partial class MainWindow
                 return request.CreatePlan(pager, _settings.PlayerId, History.Filtered, daily);
             }
 
-            var workflow = await RefreshWorkflow.RunAsync(client, daily?.Required == true, PreparePlan, new()
+            var workflow = await RefreshWorkflow.RunAsync(client, session.SignInRequired || daily?.Required == true, PreparePlan, new()
             {
                 Request=context.Report, Progress=(progress,metadata)=>context.Report(progress,metadata),
                 BeforeValidation=()=> { ProgressStage(Strings.CheckingSession); SetStatus("validating",Strings.CheckingSessionProgress); },

@@ -15,6 +15,17 @@ public interface IBattleSource
 public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameSource, IDisposable
 {
     public const string Origin = "https://www.streetfighter.com";
+    public static string ProfilePath(string owner, string language)
+    {
+        if (owner.Length != 10 || !owner.All(char.IsAsciiDigit)) throw new ArgumentException(Strings.InvalidPlayerUid);
+        // English is CFN's default locale and needs no path prefix.
+        var prefix = language switch
+        {
+            "en" => "", "zh-Hans" => "zh-hans/", "zh-Hant" => "zh-hant/", "ja" => "ja-jp/",
+            _ => throw new ArgumentException(Strings.InvalidLanguage)
+        };
+        return $"/6/buckler/{prefix}profile/{owner}";
+    }
     private readonly HttpClient _http;
     private readonly CookieContainer _cookies;
     private readonly CookieVault _vault;
@@ -44,11 +55,18 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         EnsureSuccess(code);
         using var d = ParseJson(body);
         if (!d.RootElement.TryGetProperty("loginUser", out var user) || user.ValueKind != JsonValueKind.Object)
-            throw new LoginRequiredException(Strings.CapcomSessionExpired);
+            throw ExpiredSession();
         var id = MatchParser.Id(user, "shortId");
-        if (id.Length == 0 || id == "0") throw new LoginRequiredException(Strings.CapcomSessionExpired);
+        if (id.Length == 0 || id == "0") throw ExpiredSession();
         if (id != AccountId) throw new LoginRequiredException(Strings.AccountChanged);
-        Persist(_session with { AccountName = MatchParser.Text(user, "fighterId") });
+        Persist(_session with { AccountName = MatchParser.Text(user, "fighterId"), SignInRequired = false });
+    }
+    private LoginRequiredException ExpiredSession()
+    {
+        // Keep the saved identity and cookies, even if the failed request set cookies.
+        if (!_session.SignInRequired)
+            _session = _vault.TryUpdate(_session, _session with { SignInRequired = true }) ?? _session;
+        return new LoginRequiredException(Strings.CapcomSessionExpired);
     }
     public async Task<BattlePage> FetchPageAsync(string owner, string category, int page, CancellationToken token)
     {
@@ -154,6 +172,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
                     var seconds = Math.Ceiling(_gate.RemainingDelay.TotalSeconds);
                     throw new HttpRequestException(seconds > 0 ? Localization.Format(Strings.RateLimitDelay, seconds) : Strings.RateLimitPaused, null, HttpStatusCode.TooManyRequests);
                 }
+                if (code == 401) throw ExpiredSession();
                 if (persistCookies) Persist(_session);
                 if (code >= 500 && attempt < 1) {Activity?.Invoke(new(RequestPhase.Retrying)); await Task.Delay(TimeSpan.FromSeconds(5), token); continue; }
                 var body = await response.Content.ReadAsStringAsync(token);
@@ -170,7 +189,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
     }
     private static void EnsureSuccess(int code)
     {
-        if (code is 401 or 403 || code is >= 300 and < 400) throw new LoginRequiredException(Localization.Format(Strings.HttpVerificationRequired, code));
+        if (code == 403 || code is >= 300 and < 400) throw new LoginRequiredException(Localization.Format(Strings.HttpVerificationRequired, code));
         if (code != 200) throw new HttpRequestException(Localization.Format(Strings.HttpSyncStopped, code),null,(HttpStatusCode)code);
     }
     private static JsonDocument ParseJson(string text)

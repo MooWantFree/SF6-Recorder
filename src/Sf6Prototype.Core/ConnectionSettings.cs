@@ -62,6 +62,7 @@ public record ConnectionSettings
     public CloseAction WindowCloseAction { get; init; } = CloseAction.Ask;
     public QuickLaunchSettings QuickLaunch { get; init; } = new();
     public bool CheckForUpdatesOnStartup { get; init; } = true;
+    public bool AllowPasswordSaving { get; init; }
     public UpdateSource UpdateSource { get; init; } = UpdateSource.Automatic;
     public const string DefaultUpdateMirrors = "ghfast.top\ngh-proxy.com\nghproxy.net";
     public string UpdateMirrors { get; init; } = DefaultUpdateMirrors;

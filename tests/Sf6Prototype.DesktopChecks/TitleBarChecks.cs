@@ -28,7 +28,7 @@ internal static class TitleBarChecks
         var refresh=(Button)window.FindName("SyncButton");
         var cancel=(Button)window.FindName("CancelButton");
         var ring=(RefreshProgressGlyph)window.FindName("SyncRing");
-        void Call(string method,params object[] args)=>typeof(MainWindow).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(window,args);
+        void Call(string method,params object?[] args)=>typeof(MainWindow).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(window,args);
         ((TextBlock)window.FindName("AccountName")).Text="很长的账号昵称用于验证";
         name.Text="很长的玩家昵称仍然留出拖动空间";
         ((TextBlock)window.FindName("UpdatedLabel")).Text="更新于 2025-11-13 12:34";
@@ -39,7 +39,8 @@ internal static class TitleBarChecks
         Rect Bounds(FrameworkElement element)=>new(element.TranslatePoint(new Point(),header),element.RenderSize);
         void Layout(double width)
         {
-            root.Measure(new Size(width,880));root.Arrange(new Rect(0,0,width,880));root.UpdateLayout();
+            var size=new Size(width,width<=1120 ? 720 : 880);
+            root.Measure(size);root.Arrange(new Rect(size));root.UpdateLayout();
             window.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);root.UpdateLayout();
         }
         foreach(var width in new[]{1108d,1120,1380,1920})
@@ -86,6 +87,51 @@ internal static class TitleBarChecks
             Check(cancel.Visibility==Visibility.Hidden,"Completion hides the cancel action while preserving its slot");
             Call("HideButtonProgress");Stable("return to idle");
             Call("ClearRefreshResult");
+        }
+        var expired=(TextBlock)window.FindName("AccountExpired");
+        var again=(Button)window.FindName("SignInAgainButton");
+        var add=(Button)window.FindName("AddAccountButton");
+        var banner=(Border)window.FindName("SignInNotice");
+        var title=(TextBlock)window.FindName("SignInNoticeTitle");
+        var hint=(TextBlock)window.FindName("SignInNoticeHint");
+        var action=(Button)window.FindName("SignInNoticeButton");
+        var history=(FrameworkElement)window.FindName("HistoryHost");
+        var session=new SavedSession("1234567890","LongAccountName","fixture","","",[]);
+        void CheckBanner(string status,string button)
+        {
+            Check(banner.Visibility==Visibility.Visible && title.Text==status && hint.Text==Strings.SignInToSyncHistory &&
+                Equals(action.Content,button) && action.IsEnabled,"Sign-in status and action follow the selected account and language");
+            Check(banner.ActualHeight>=40 && Right(title)<=Left(hint) && Right(hint)<=Left(action) &&
+                banner.TranslatePoint(new Point(0,banner.ActualHeight),history).Y<=0,
+                "The persistent sign-in notice fits above local history without covering it");
+        }
+        foreach(var culture in new[]{"en","ja","zh-Hant","zh-Hans"})
+        {
+            LocalizationWpf.Apply(culture);
+            foreach(var width in new[]{1120d,1380})
+            {
+                Call("UpdateAccountHeader",Strings.SignIn,null);
+                Layout(width);
+                CheckBanner(Strings.NotSignedIn,Strings.SignIn);
+                Save(banner,$"signed-out-{culture}-{width:0}.png");
+                Call("UpdateAccountHeader",session.AccountName,session with {SignInRequired=true});
+                Layout(width);
+                CheckBanner(Strings.AccountSessionExpired,Strings.SignInAgain);
+                Check(expired.Visibility==Visibility.Visible && expired.ActualWidth>0 && expired.Text==Strings.AccountSessionExpired &&
+                    ((TextBlock)window.FindName("AccountName")).Text=="LongAccountName" && again.Visibility==Visibility.Visible &&
+                    add.Visibility==Visibility.Collapsed,$"Expired account retains its name and offers sign-in in {culture} at {width}");
+                Check(Right(tabs)<=Left(name) && Right(name)<=Left(search) && Right(account)<=Left(captions) &&
+                    ((TextBox)window.FindName("PlayerUidBox")).ActualWidth>=70,$"Expired account fits the toolbar in {culture} at {width}");
+                Save(header,$"header-expired-{culture}-{width:0}.png");
+            }
+            Call("SetBusy",true,false,false);
+            Check(!action.IsEnabled && banner.Visibility==Visibility.Visible,"A pending sign-in cannot be started twice");
+            Call("SetBusy",false,false,false);
+            CheckBanner(Strings.AccountSessionExpired,Strings.SignInAgain);
+            Call("UpdateAccountHeader",session.AccountName,session);
+            Check(banner.Visibility==Visibility.Collapsed,"A valid session removes the sign-in notice");
+            Check(expired.Visibility==Visibility.Collapsed && again.Visibility==Visibility.Collapsed && add.Visibility==Visibility.Visible,
+                "A valid account restores the regular account menu");
         }
         Check(WindowChrome.GetIsHitTestVisibleInChrome(navigation) && WindowChrome.GetIsHitTestVisibleInChrome(search) &&
             !WindowChrome.GetIsHitTestVisibleInChrome(name),"Navigation and search remain interactive while the center title is draggable");

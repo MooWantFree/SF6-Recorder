@@ -93,15 +93,18 @@
             <Grid Width="22" Height="22"><TextBlock x:Name="LaunchFallback" Text="&#xE7FC;" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image x:Name="LaunchIcon" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
           </Button>
           <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Content="&#xE713;" Click="Settings_Click" ToolTip="{DynamicResource I18n.SettingsShortcut}" AutomationProperties.Name="{DynamicResource I18n.Settings}"/>
-          <Button x:Name="AccountButton" Style="{StaticResource GhostButton}" Click="Account_Click" Padding="6,4" Margin="4,0,0,0" ToolTip="{Binding Text,ElementName=AccountName}" AutomationProperties.Name="{DynamicResource I18n.Account}">
+          <Button x:Name="AccountButton" Style="{StaticResource GhostButton}" Click="Account_Click" Padding="6,4" Margin="4,0,0,0" AutomationProperties.Name="{DynamicResource I18n.Account}">
             <StackPanel Orientation="Horizontal">
               <Grid Width="28" Height="28"><Ellipse Fill="{StaticResource AvatarPlaceholder}"/><TextBlock Text="&#xE77B;" FontFamily="Segoe Fluent Icons" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Ink3}"/><Ellipse x:Name="AccountAvatar"/></Grid>
-              <TextBlock x:Name="AccountName" Text="{DynamicResource I18n.SignIn}" MaxWidth="90" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,6,0"/>
+              <StackPanel x:Name="AccountLabel" VerticalAlignment="Center" Margin="8,0,6,0">
+                <TextBlock x:Name="AccountName" Text="{DynamicResource I18n.SignIn}" MaxWidth="90" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="AccountExpired" Visibility="Collapsed" Text="{DynamicResource I18n.AccountSessionExpired}" FontSize="11" Foreground="{StaticResource Loss}" AutomationProperties.LiveSetting="Polite"/>
+              </StackPanel>
               <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons" FontSize="9" VerticalAlignment="Center" Foreground="{StaticResource Ink3}"/>
             </StackPanel>
           </Button>
           <Popup x:Name="AccountPopup" PlacementTarget="{Binding ElementName=AccountButton}" Placement="Bottom" VerticalOffset="-2" StaysOpen="False" AllowsTransparency="True">
-            <ContentControl Style="{StaticResource PopupSurface}" Width="290" Padding="6">
+            <ContentControl Style="{StaticResource PopupSurface}" Width="316" Padding="6">
               <StackPanel>
                 <ItemsControl x:Name="AccountsList"><ItemsControl.ItemTemplate><DataTemplate>
                   <Border x:Name="AccountRow" CornerRadius="4" Background="Transparent" Margin="0,1">
@@ -109,7 +112,13 @@
                       <Button Tag="{Binding Id}" Click="SwitchAccount_Click" Style="{StaticResource GhostButton}" Padding="8,7" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition/><ColumnDefinition Width="18"/></Grid.ColumnDefinitions>
                           <Grid Width="28" Height="28"><Ellipse Fill="{StaticResource AvatarPlaceholder}"/><Ellipse><Ellipse.Fill><ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill"/></Ellipse.Fill></Ellipse></Grid>
-                          <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" Margin="8,0,4,0" TextTrimming="CharacterEllipsis"/>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,4,0">
+                            <DockPanel>
+                              <TextBlock x:Name="ExpiredLabel" DockPanel.Dock="Right" Visibility="Collapsed" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource Loss}" Text="{DynamicResource I18n.AccountSessionExpired}"/>
+                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding LastSignIn}" TextWrapping="Wrap" Foreground="{StaticResource Ink3}" FontSize="11" Margin="0,2,0,0"/>
+                          </StackPanel>
                           <TextBlock x:Name="ActiveMark" Grid.Column="2" Text="&#xE73E;" FontFamily="Segoe Fluent Icons" FontSize="12" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed"/>
                         </Grid>
                       </Button>
@@ -120,12 +129,16 @@
                     <Trigger SourceName="AccountRow" Property="IsMouseOver" Value="True"><Setter TargetName="AccountRow" Property="Background" Value="{StaticResource SurfaceHover}"/><Setter TargetName="Logout" Property="Opacity" Value="1"/></Trigger>
                     <Trigger SourceName="AccountRow" Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Logout" Property="Opacity" Value="1"/></Trigger>
                     <DataTrigger Binding="{Binding Active}" Value="True"><Setter TargetName="ActiveMark" Property="Visibility" Value="Visible"/></DataTrigger>
+                    <DataTrigger Binding="{Binding SignInRequired}" Value="True"><Setter TargetName="ExpiredLabel" Property="Visibility" Value="Visible"/></DataTrigger>
                   </DataTemplate.Triggers>
                 </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                 <Border BorderBrush="{StaticResource LineSubtle}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">
-                  <Button Click="Login_Click" Style="{StaticResource GhostButton}" HorizontalContentAlignment="Left" Padding="10,7">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource I18n.AddOrSignInAccount}"/></StackPanel>
-                  </Button>
+                  <Grid>
+                    <Button x:Name="AddAccountButton" Click="Login_Click" Style="{StaticResource GhostButton}" HorizontalContentAlignment="Left" Padding="10,7">
+                      <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource I18n.AddOrSignInAccount}"/></StackPanel>
+                    </Button>
+                    <Button x:Name="SignInAgainButton" Visibility="Collapsed" Click="Login_Click" Style="{StaticResource AccentButton}" Content="{DynamicResource I18n.SignInAgain}"/>
+                  </Grid>
                 </Border>
               </StackPanel>
             </ContentControl>
@@ -142,7 +155,25 @@
     <Grid Grid.Row="1" Margin="24,14,24,20" MaxWidth="1480">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
-      <local:UpdateNotice x:Name="StartupUpdateNotice" Grid.ColumnSpan="2" Margin="0,0,0,12"/>
+      <StackPanel Grid.ColumnSpan="2">
+        <Border x:Name="SignInNotice" Visibility="Collapsed" CornerRadius="8" Padding="16,9,10,9" Margin="0,0,0,12"
+                Background="{DynamicResource SurfaceSelected}" TextElement.Foreground="{DynamicResource AccentText}"
+                AutomationProperties.LiveSetting="Polite" AutomationProperties.LabeledBy="{Binding ElementName=SignInNoticeTitle}"
+                AutomationProperties.HelpText="{Binding Text,ElementName=SignInNoticeHint}">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="SignInNoticeIcon" Text="&#xE77B;" FontFamily="Segoe Fluent Icons" FontSize="19" VerticalAlignment="Center"/>
+            <TextBlock x:Name="SignInNoticeTitle" Grid.Column="1" FontSize="15" FontWeight="SemiBold" Margin="10,0,14,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="SignInNoticeHint" Grid.Column="2" Foreground="{DynamicResource Ink2}" TextWrapping="Wrap"
+                       Text="{DynamicResource I18n.SignInToSyncHistory}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <Button x:Name="SignInNoticeButton" Grid.Column="3" Click="Login_Click" Style="{StaticResource AccentButton}"
+                    FontWeight="SemiBold" MinWidth="90" Padding="16,5"/>
+          </Grid>
+        </Border>
+        <local:UpdateNotice x:Name="StartupUpdateNotice" Margin="0,0,0,12"/>
+      </StackPanel>
       <Grid x:Name="HistoryHost" Grid.Row="1">
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <local:HistoryView x:Name="History"/>

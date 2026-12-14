@@ -24,7 +24,8 @@ public sealed class GitHubReleaseSource(HttpClient client, CancellationToken che
     {
         if (channel != Channel || !SupportedChannel(channel) || appId != GitHubUpdates.PackageId)
             throw new InvalidDataException("Unexpected update channel or application.");
-        var result = await UpdateRace.FirstAsync(_routes, _routes[0] == "", ReadFeedAsync, checkToken, checking: true).ConfigureAwait(false);
+        var result = await UpdateRace.SelectAsync(_routes, _routes[0] == "", ReadFeedAsync, checkToken, checking: true,
+            compare: static (a, b) => a.Packages.Max(p => p.Version)!.CompareTo(b.Packages.Max(p => p.Version))).ConfigureAwait(false);
         _feedPrefix = result.Prefix;
         Tag = result.Value.ReleaseTag;
         return new() { Assets = result.Value.Packages };
@@ -71,7 +72,7 @@ public sealed class GitHubReleaseSource(HttpClient client, CancellationToken che
     {
         // Never trust a single mirror to supply both the executable and its checksum.
         var alternatives = _routes.Where(p => p != _feedPrefix).ToArray();
-        var (_, pinned) = await UpdateRace.FirstAsync(alternatives, alternatives[0] == "",
+        var (_, pinned) = await UpdateRace.SelectAsync(alternatives, alternatives[0] == "",
             (prefix, token) => ReadPackagesAsync(prefix, Tag, token), checkToken, checking: true).ConfigureAwait(false);
         if (pinned.Length != 1 || pinned[0].FileName != candidate.FileName || pinned[0].Size != candidate.Size ||
             !string.Equals(pinned[0].SHA256, candidate.SHA256, StringComparison.OrdinalIgnoreCase))

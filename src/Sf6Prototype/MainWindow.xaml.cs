@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -57,8 +58,7 @@ public partial class MainWindow : ChromeWindow
     public MainWindow()
     {
         InitializeComponent();
-        TitleBar.SizeChanged += (_, e) =>
-            AccountName.Visibility = e.NewSize.Width < 1240 ? Visibility.Collapsed : Visibility.Visible;
+        TitleBar.SizeChanged += (_, _) => UpdateAccountLayout();
         InitializeWindowChrome(WindowSurface,TitleBar,MaximizeButton);
         InitializeRefreshProgress();
         _sync.RequestChanged += RequestProgress;
@@ -153,7 +153,14 @@ public partial class MainWindow : ChromeWindow
         _vault.Accounts();
         _store = new BattleStore(Path.Combine(App.DataDirectory, "battles.sqlite"));
         _archive = new Archive(_store, _profiles); History.Bind(_archive); Scores.Bind(_archive); Detail.Bind(_archive);
-        var session = _vault.Load();
+        var session = _vault.LoadForStartup();
+        _vault.SignInRequiredChanged += () => Dispatcher.InvokeAsync(() =>
+        {
+            if (_exitRequested || App.IsShuttingDown) return;
+            RefreshAccountUi();
+            if (_vault.Load()?.SignInRequired == true) _autoRefresh.Pause();
+            else _autoRefresh.Resume(DateTimeOffset.UtcNow);
+        });
         if (session != null) _settings = _settings with { PlayerId = session.AccountId };
         _navigation.SetHome(new(_settings.PlayerId, _profiles.Profile(_settings.PlayerId)?.Name ?? session?.AccountName ?? ""));
         RefreshAccountUi();
@@ -169,7 +176,7 @@ public partial class MainWindow : ChromeWindow
         _ = CheckForAutomaticUpdateAsync(GitHubUpdates.CheckAsync);
         if (App.Capture) await CaptureAllAsync();
         else if (App.AutoSync) await SynchronizeAsync();
-        else if (session != null && !_busy && !_exitRequested && AccountRefresh.IsDueOnStartup(_store, session.AccountId, App.StartedAt))
+        else if (session is { SignInRequired: false } && !_busy && !_exitRequested && AccountRefresh.IsDueOnStartup(_store, session.AccountId, App.StartedAt))
             await AutoRefreshAccountAsync(session);
     }
     private void SetBusy(bool busy,bool quiet=false,bool background=false)
@@ -177,6 +184,7 @@ public partial class MainWindow : ChromeWindow
         _loadingInBackground=busy && background;
         _busy = busy; History.SetLoading(busy && !background); Scores.SetLoading(busy && !background && PageTabs.SelectedIndex==1);
         Stats.SetBusy(busy);
+        SignInNoticeButton.IsEnabled = !busy;
         // Keep hover/keyboard tooltips available while the button displays progress.
         SyncButton.IsHitTestVisible = SyncButton.Focusable = true;
         if(busy)
@@ -227,6 +235,7 @@ public partial class MainWindow : ChromeWindow
     {
         _autoRefreshTimer.Stop();
         _autoRefresh.Configure(_settings.AutoRefreshSeconds,DateTimeOffset.UtcNow);
+        if (_vault.Load()?.SignInRequired == true) _autoRefresh.Pause();
         if(_settings.AutoRefreshSeconds==0 || App.Capture) return;
         _autoRefreshTimer.Interval=TimeSpan.FromSeconds(Math.Clamp(_settings.AutoRefreshSeconds/10d,1,30));
         _autoRefreshTimer.Start();
@@ -258,7 +267,7 @@ public partial class MainWindow : ChromeWindow
         try
         {
             await StopBackgroundDownloadsAsync();
-            var session = await LoginWindow.SignInAsync(this, _settings, _vault);
+            var session = await LoginWindow.SignInAsync(this, _settings, _vault, ChangePasswordSaving);
             token.ThrowIfCancellationRequested();
             if (session == null) { SetStatus("login_cancelled", Strings.SignInCancelledLocal); return; }
             SetActiveAccount(session, preserveView: session.AccountId == _settings.PlayerId); ReloadLocal();
@@ -284,20 +293,49 @@ public partial class MainWindow : ChromeWindow
         catch (OperationCanceledException) when(token.IsCancellationRequested) { }
         catch (Exception ex) { context.Fail(ex);ReportError(ex); }
     }
+    private void UpdateAccountLayout()
+    {
+        var compact = TitleBar.ActualWidth < 1240;
+        var expired = AccountExpired.Visibility == Visibility.Visible;
+        AccountLabel.Visibility = compact && !expired ? Visibility.Collapsed : Visibility.Visible;
+        PlayerSearchField.Width = compact && expired ? 186 : 200;
+    }
+    private void UpdateAccountHeader(string name, SavedSession? session)
+    {
+        var expired = session?.SignInRequired == true;
+        SignInNotice.Visibility = session == null || expired ? Visibility.Visible : Visibility.Collapsed;
+        SignInNotice.SetResourceReference(Border.BackgroundProperty, expired ? "DangerSoft" : "SurfaceSelected");
+        SignInNotice.SetResourceReference(TextElement.ForegroundProperty, expired ? "Loss" : "AccentText");
+        SignInNoticeIcon.Text = expired ? "\uE7BA" : "\uE77B";
+        SignInNoticeTitle.SetResourceReference(TextBlock.TextProperty, expired ? "I18n.AccountSessionExpired" : "I18n.NotSignedIn");
+        SignInNoticeButton.SetResourceReference(ContentControl.ContentProperty, expired ? "I18n.SignInAgain" : "I18n.SignIn");
+        AccountName.Text = name;
+        AccountExpired.Visibility = SignInAgainButton.Visibility = expired ? Visibility.Visible : Visibility.Collapsed;
+        AddAccountButton.Visibility = expired ? Visibility.Collapsed : Visibility.Visible;
+        var hint = expired ? $"{name}\n{Strings.SessionExpired}" : name;
+        AccountButton.ToolTip = hint;
+        System.Windows.Automation.AutomationProperties.SetHelpText(AccountButton, hint);
+        UpdateAccountLayout();
+    }
     private void RefreshAccountUi()
     {
         var session = _vault.Load();
         var info = session == null ? null : _profiles.Profile(session.AccountId);
-        AccountName.Text = info?.Name ?? session?.AccountName ?? Strings.SignIn;
+        UpdateAccountHeader(info?.Name ?? session?.AccountName ?? Strings.SignIn, session);
         var picture = Pictures.Load(info?.AvatarPath, 96);
         AccountAvatar.Fill = picture == null ? Brushes.Transparent : new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
-        AccountsList.ItemsSource = _vault.Accounts().Select(s => new AccountChoice(s.AccountId, _profiles.Profile(s.AccountId)?.Name ?? s.AccountName,
-            Pictures.Load(_profiles.Profile(s.AccountId)?.AvatarPath, 96), s.AccountId == session?.AccountId)).ToList();
+        AccountsList.ItemsSource = _vault.Accounts().Select(s =>
+        {
+            var profile = _profiles.Profile(s.AccountId);
+            return new AccountChoice(s.AccountId, profile?.Name ?? s.AccountName, Pictures.Load(profile?.AvatarPath, 96),
+                s.AccountId == session?.AccountId, s.SignInRequired, s.LastSignInUtc);
+        }).ToList();
     }
     private void SetActiveAccount(SavedSession session, bool preserveView = false)
     {
         _matchEndRefresh.Clear();
-        _autoRefresh.Resume(DateTimeOffset.UtcNow);
+        if (session.SignInRequired) _autoRefresh.Pause();
+        else _autoRefresh.Resume(DateTimeOffset.UtcNow);
         var preserveContext=preserveView && session.AccountId==_settings.PlayerId;
         _settings = _settings with { PlayerId = session.AccountId }; _settings.Save(App.DataDirectory);
         _navigation.SetHome(new(session.AccountId, _profiles.Profile(session.AccountId)?.Name ?? session.AccountName), preserveView);
@@ -309,6 +347,10 @@ public partial class MainWindow : ChromeWindow
     {
         if (_vault.Load() == null && _vault.Accounts().Count == 0) { Login_Click(sender, e); return; }
         RefreshAccountUi();
+        ToggleAccountMenu();
+    }
+    private void ToggleAccountMenu()
+    {
         var surface=(FrameworkElement)AccountPopup.Child;
         AccountPopup.HorizontalOffset = AccountButton.ActualWidth - surface.Width - surface.Margin.Left;
         AccountPopup.IsOpen = !AccountPopup.IsOpen;
@@ -463,7 +505,8 @@ public partial class MainWindow : ChromeWindow
         _savingSettings=true;
         try
         {
-            var settings=dialog.Result with {PlayerId=_settings.PlayerId, UpdateReminder=_settings.UpdateReminder};
+            var settings=dialog.Result with {PlayerId=_settings.PlayerId, UpdateReminder=_settings.UpdateReminder,
+                AllowPasswordSaving=_settings.AllowPasswordSaving};
             var sourceChanged = settings.UpdateSource != _settings.UpdateSource || settings.UpdateMirrors != _settings.UpdateMirrors;
             settings.Save(App.DataDirectory); _settings=settings;
             UpdateQuickLaunchAsync();
@@ -478,6 +521,13 @@ public partial class MainWindow : ChromeWindow
         }
         catch (Exception ex) { ApplyOverlaySettings(_settings); ReportError(ex); }
         finally {_savingSettings=false;}
+    }
+
+    private void ChangePasswordSaving(bool enabled)
+    {
+        var settings = _settings with { AllowPasswordSaving = enabled };
+        settings.Save(App.DataDirectory);
+        _settings = settings;
     }
 
     private void ChangeLanguage(string language)
@@ -986,6 +1036,12 @@ public partial class MainWindow : ChromeWindow
         PageTabs.SelectedIndex = 2; await Task.Delay(400);
         await Stats.CaptureSectionsAsync();
         PageTabs.SelectedIndex = 0; await Task.Delay(200);
+        if (AccountsList.Items.Count > 0)
+        {
+            ToggleAccountMenu();
+            await Task.Delay(300);
+            AccountPopup.IsOpen = false;
+        }
         var settings = CreateSettingsWindow(); settings.Show(); await Task.Delay(1600); settings.Close();
     }
     private void Capture()

@@ -511,6 +511,21 @@ Backup before import: {1}</value>
   <data name="LoadingScores" xml:space="preserve">
     <value>Loading scores</value>
   </data>
+  <data name="AllowPasswordSaving" xml:space="preserve"><value>Allow password saving</value></data>
+  <data name="PasswordSavingHelp" xml:space="preserve"><value>WebView2 may still fill saved passwords after you turn off saving on the sign-in page.</value></data>
+  <data name="PasswordPreferenceFailed" xml:space="preserve"><value>Could not change the password saving preference.</value></data>
+  <data name="LoginPasswords" xml:space="preserve"><value>Sign-in passwords</value></data>
+  <data name="ClearSavedPasswords" xml:space="preserve"><value>Clear saved passwords</value></data>
+  <data name="ClearPasswordsConfirmation" xml:space="preserve"><value>Clear all passwords saved in this app’s sign-in window? You’ll stay signed in. Match records and passwords in other browsers will be kept.</value></data>
+  <data name="SavedPasswordsCleared" xml:space="preserve"><value>Saved passwords cleared.</value></data>
+  <data name="ClearPasswordsFailed" xml:space="preserve"><value>Could not clear saved passwords. Try again.</value></data>
+  <data name="CloseLoginFirst" xml:space="preserve"><value>Close the sign-in window before clearing passwords.</value></data>
+  <data name="FinishSignIn" xml:space="preserve"><value>Done</value></data>
+  <data name="SignInSucceeded" xml:space="preserve"><value>Signed in</value></data>
+  <data name="SignInPasswordPrompt" xml:space="preserve"><value>If WebView2 asks to save your password, choose an option before clicking Done.</value></data>
+  <data name="PasswordSavingOffHint" xml:space="preserve"><value>Password saving takes effect at your next sign-in.&#10;You can’t save the password you just entered.</value></data>
+  <data name="AllowSavingNextTime" xml:space="preserve"><value>Allow saving next time</value></data>
+  <data name="SkipPasswordSaving" xml:space="preserve"><value>Not now</value></data>
   <data name="LoginPopupFailed" xml:space="preserve">
     <value>Unable to open the sign-in popup. Try again.</value>
   </data>
@@ -853,6 +868,7 @@ Backup before import: {1}</value>
   <data name="RefreshReminder" xml:space="preserve">
     <value>Refresh reminder</value>
   </data>
+  <data name="LoginRefreshShortcut" xml:space="preserve"><value>Refresh · F5 or Ctrl+R</value></data>
   <data name="RefreshShortcut" xml:space="preserve">
     <value>Refresh · Ctrl+R</value>
   </data>
@@ -973,6 +989,18 @@ Backup before import: {1}</value>
   <data name="SelectedTagsCount" xml:space="preserve">
     <value>Tags · {0} ▾</value>
   </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>Not signed in</value>
+  </data>
+  <data name="SignInToSyncHistory" xml:space="preserve">
+    <value>Sign in with your CAPCOM ID to sync your match history.</value>
+  </data>
+  <data name="AccountSessionExpired" xml:space="preserve">
+    <value>Session expired</value>
+  </data>
+  <data name="LastSignIn" xml:space="preserve">
+    <value>Last sign-in  {0}</value>
+  </data>
   <data name="SessionExpired" xml:space="preserve">
     <value>Your session expired. Sign in again.</value>
   </data>
@@ -1033,7 +1061,7 @@ Backup before import: {1}</value>
   <data name="SignOutConfirmation" xml:space="preserve">
     <value>Sign out of “{0}”?
 
-The saved sign-in will be removed from this device. Local match records will be kept.</value>
+Local match records and saved passwords will be kept. To clear passwords, go to Settings → Data.</value>
   </data>
   <data name="SignedOutLocalKept" xml:space="preserve">
     <value>Signed out. Local records have been kept.</value>

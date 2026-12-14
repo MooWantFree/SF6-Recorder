@@ -360,6 +360,32 @@ public partial class SettingsWindow : ChromeWindow
     private void ShowError(string? message) { ErrorText.Text = message ?? ""; ErrorText.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible; }
     private void SetTransferBusy(bool busy)
     { BackupButton.IsEnabled=ImportButton.IsEnabled=SaveButton.IsEnabled=InstallUpdateButton.IsEnabled=CheckUpdatesButton.IsEnabled=!busy; }
+    private async void ClearPasswords_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Capture || !_transfer.IsCompleted || UpdateInProgress) return;
+        if (Owner?.OwnedWindows.OfType<LoginWindow>().Any() == true)
+        {
+            UpdateToast.Show(Strings.CloseLoginFirst, true);
+            return;
+        }
+        if (!MessageWindow.Confirm(this, Strings.ClearPasswordsConfirmation, Strings.ClearSavedPasswords, Strings.Clear)) return;
+        await (_transfer = ClearPasswordsAsync());
+    }
+    private async Task ClearPasswordsAsync()
+    {
+        SetTransferBusy(true);
+        try
+        {
+            await LoginBrowserData.ClearPasswordsAsync(_current, new System.Windows.Interop.WindowInteropHelper(this).Handle);
+            if (!_closing.IsCancellationRequested) UpdateToast.Show(Strings.SavedPasswordsCleared);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Diagnostics.Write("settings", "clear_passwords_failed", ex);
+            if (!_closing.IsCancellationRequested) UpdateToast.Show(Strings.ClearPasswordsFailed, true);
+        }
+        finally { SetTransferBusy(false); }
+    }
     private async void Backup_Click(object sender,RoutedEventArgs e)
     {
         var stamp=DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("yyyyMMdd-HHmmss");

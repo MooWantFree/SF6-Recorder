@@ -176,6 +176,8 @@ internal static class Program
         Check((reminderPresets.SelectedItem as ListBoxItem)?.Tag?.ToString()=="0","Zero input selects the disabled reminder preset");
         var autoPresets=(ListBox)settings.FindName("AutoRefreshPresets");autoPresets.SelectedIndex=2;
         Check(((TextBox)settings.FindName("AutoRefreshSecondsBox")).Text=="1200" && reminder.Text=="0","Automatic refresh presets do not overwrite the separate reminder field");
+        Check(settings.FindName("ClearPasswordsButton") is Button clearPasswords && Equals(clearPasswords.Content,Strings.ClearSavedPasswords),
+            "Settings include an explicit command to erase saved login passwords");
         Check(settings.FindName("BackupButton") is Button && settings.FindName("ImportButton") is Button && ((ComboBox)settings.FindName("CloseActionBox")).SelectedIndex==0,"Backup, merge import and the resettable close preference exist in compiled settings");
         var api=(TextBox)settings.FindName("ApiIntervalBox");var apiPresets=(ListBox)settings.FindName("ApiIntervalPresets");var warning=(TextBlock)settings.FindName("ApiIntervalWarning");
         Check(api.Text=="2" && (apiPresets.SelectedItem as ListBoxItem)?.Tag?.ToString()=="2" && warning.Visibility==Visibility.Collapsed,"The two-second default selects its preset without a warning");

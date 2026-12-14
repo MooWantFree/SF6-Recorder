@@ -28,6 +28,53 @@ internal static class BucklerClientChecks
         static void SetCookie(CookieContainer jar, string value) =>
             jar.Add(new Cookie("fixture", value, "/", "www.streetfighter.com"));
 
+        var beforeLogin = DateTimeOffset.UtcNow;
+        var signedIn = vault.Save(a);
+        Check(signedIn.LastSignInUtc >= beforeLogin && signedIn.LastSignInUtc <= DateTimeOffset.UtcNow &&
+            !signedIn.SignInRequired, "Only interactive sign-in creates the login timestamp");
+        var changes = 0;
+        vault.SignInRequiredChanged += () => changes++;
+        using (var offline = Client(signedIn, _ => throw new HttpRequestException("Offline")))
+        {
+            try { await offline.ValidateAsync(default); throw new Exception("Offline request succeeded"); }
+            catch (HttpRequestException) { }
+            Check(!vault.Load()!.SignInRequired && changes == 0, "Transport failures do not expire a saved account");
+        }
+        using (var expired = Client(signedIn, jar => { SetCookie(jar,"discard"); return Task.FromResult(Ok()); }))
+        {
+            try { await expired.ValidateAsync(default); throw new Exception("Missing login user accepted"); }
+            catch (LoginRequiredException) { }
+        }
+        var remembered = new CookieVault(root).LoadForStartup()!;
+        Check(remembered.SignInRequired && remembered.LastSignInUtc == signedIn.LastSignInUtc &&
+            remembered.Cookies.Count == 0 && remembered.AccountName == a.AccountName && changes == 1,
+            "Expiry survives restart without changing the saved identity, credentials or sign-in time");
+        Check(!vault.Save(b).SignInRequired && vault.Activate(a.AccountId).SignInRequired,
+            "Expiry follows the account across switches");
+        using (var valid = Client(vault.Load()!, _ => Task.FromResult(Ok(JsonSerializer.Serialize(
+            new { loginUser = new { shortId = a.AccountId, fighterId = "A" } })))))
+            await valid.ValidateAsync(default);
+        Check(vault.Load() is {SignInRequired:false} validated && validated.LastSignInUtc == signedIn.LastSignInUtc && changes == 2,
+            "A successful session check clears expiry without claiming a new sign-in");
+        using var reader = File.OpenRead(Path.Combine(root, "Accounts", a.AccountId + ".dpapi"));
+        var releaseReader = Task.Run(async () => { await Task.Delay(40); reader.Dispose(); });
+        using (var denied = Client(vault.Load()!, _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))))
+        {
+            try { await denied.FetchCardAsync(a.AccountId,default); throw new Exception("Unauthorized request succeeded"); }
+            catch (LoginRequiredException) { }
+        }
+        await releaseReader;
+        var deniedSession = vault.Load()!;
+        Check(deniedSession.SignInRequired && changes == 3, "An unauthorized response updates the account indicator even with a temporary reader");
+        var again = vault.Save(deniedSession);
+        using (var lateExpiry = Client(deniedSession, _ => Task.FromResult(Ok())))
+        {
+            try { await lateExpiry.ValidateAsync(default); throw new Exception("Missing user accepted"); }
+            catch (LoginRequiredException) { }
+        }
+        Check(!again.SignInRequired && again.LastSignInUtc > signedIn.LastSignInUtc && vault.Load()!.Revision == again.Revision &&
+            changes == 3, "A late failure cannot expire a fresh login");
+
         vault.Save(b);
         var selected = vault.Save(a);
         var requestedModes = new List<int>();
@@ -135,6 +182,18 @@ internal static class BucklerClientChecks
         var saved = new CookieVault(legacyDirectory).Load()!;
         Check(saved.AccountName == "Renamed" && saved.Cookies.Single().Value == "rotated" && saved.Revision != Guid.Empty &&
             legacy.Accounts().Single().Revision == saved.Revision, "Validated legacy sessions save the updated name and cookies across restarts");
+        var statusPath = Path.Combine(legacyDirectory,"status.json");
+        void Status(string accountId, DateTimeOffset updatedAt) => File.WriteAllText(statusPath,
+            JsonSerializer.Serialize(new { stage="login_required",accountId,updatedAt }));
+        Status(b.AccountId, DateTimeOffset.UtcNow.AddMinutes(1));
+        Check(legacy.LoadForStartup() is { SignInRequired:false,LastSignInUtc:null }, "Ignore another account's status");
+        Status(a.AccountId, DateTimeOffset.UtcNow.AddDays(-1));
+        Check(!legacy.LoadForStartup()!.SignInRequired, "Ignore a status older than the session");
+        Status(a.AccountId, DateTimeOffset.UtcNow.AddMinutes(1));
+        Check(legacy.LoadForStartup() is { SignInRequired:true,LastSignInUtc:null } && legacy.Load()!.SignInRequired,
+            "Restore known expiry for an older build without inventing a login date");
+        legacy.Save(a);
+        Check(!legacy.LoadForStartup()!.SignInRequired, "An old status cannot invalidate an explicit login");
         await CheckRateLimitsAsync(vault, first, Check);
         return count;
     }

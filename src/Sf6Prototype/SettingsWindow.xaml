@@ -314,6 +314,17 @@
               </Border>
             </StackPanel>
           </Border>
+          <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                <TextBlock Text="{DynamicResource I18n.LoginPasswords}" FontWeight="SemiBold"/>
+                <TextBlock Text="{DynamicResource I18n.PasswordSavingHelp}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="ClearPasswordsButton" Grid.Column="1" Content="{DynamicResource I18n.ClearSavedPasswords}"
+                      Click="ClearPasswords_Click" IsEnabled="{Binding IsEnabled,ElementName=BackupButton}" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
         </StackPanel>
 
         <StackPanel x:Name="AboutPage" Visibility="Hidden">

@@ -226,7 +226,11 @@ public record CharacterCard(int Id, string Name, ImageSource? Image, string Rati
     public string RankLabel => Rank?.RankName is null or "Unranked" or "—" or ScoreDisplay.NewChallenger ? "" : Rank.RankName;
     public string Summary => (RankLabel.Length>0 ? " · " : "")+Detail;
 }
-public record AccountChoice(string Id, string Name, ImageSource? Image, bool Active);
+public record AccountChoice(string Id, string Name, ImageSource? Image, bool Active, bool SignInRequired, DateTimeOffset? LastSignInUtc)
+{
+    public string LastSignIn => Localization.Format(Strings.LastSignIn,
+        LastSignInUtc?.ToLocalTime().ToString("G", System.Globalization.CultureInfo.CurrentCulture) ?? "—");
+}
 public record CategoryChoice(string Key, string Name, int Count,bool Incomplete=false)
 {
     public string CountText => Count.ToString("N0",Localization.Culture)+(Incomplete ? "*" : "");

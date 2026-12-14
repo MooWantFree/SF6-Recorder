@@ -20,7 +20,7 @@ internal static class UpdateDownload
             while (output.Position < size)
             {
                 var offset = output.Position;
-                var (winner, block) = await UpdateRace.FirstAsync(routes, preferFirst,
+                var (winner, block) = await UpdateRace.SelectAsync(routes, preferFirst,
                     (prefix, ct) => connections[prefix].ReadAsync(offset, ct), token).ConfigureAwait(false);
                 foreach (var (prefix, connection) in connections)
                     if (prefix != winner) connection.Dispose();

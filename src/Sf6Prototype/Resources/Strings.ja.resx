@@ -511,6 +511,21 @@
   <data name="LoadingScores" xml:space="preserve">
     <value>スコアを読み込み中</value>
   </data>
+  <data name="AllowPasswordSaving" xml:space="preserve"><value>パスワードの保存を許可</value></data>
+  <data name="PasswordSavingHelp" xml:space="preserve"><value>ログイン画面で保存をオフにしても、WebView2 は保存済みのパスワードを自動入力することがあります。</value></data>
+  <data name="PasswordPreferenceFailed" xml:space="preserve"><value>パスワードの保存設定を変更できませんでした。</value></data>
+  <data name="LoginPasswords" xml:space="preserve"><value>ログインパスワード</value></data>
+  <data name="ClearSavedPasswords" xml:space="preserve"><value>保存済みパスワードを削除</value></data>
+  <data name="ClearPasswordsConfirmation" xml:space="preserve"><value>このアプリのログイン画面で保存したすべてのパスワードを削除しますか？ログイン状態、戦績、ほかのブラウザーのパスワードは保持されます。</value></data>
+  <data name="SavedPasswordsCleared" xml:space="preserve"><value>保存済みのパスワードを削除しました。</value></data>
+  <data name="ClearPasswordsFailed" xml:space="preserve"><value>保存済みのパスワードを削除できませんでした。もう一度お試しください。</value></data>
+  <data name="CloseLoginFirst" xml:space="preserve"><value>ログイン画面を閉じてからパスワードを削除してください。</value></data>
+  <data name="FinishSignIn" xml:space="preserve"><value>完了</value></data>
+  <data name="SignInSucceeded" xml:space="preserve"><value>ログインしました</value></data>
+  <data name="SignInPasswordPrompt" xml:space="preserve"><value>パスワードの保存を確認する画面が表示された場合は、選択してから「完了」を押してください。</value></data>
+  <data name="PasswordSavingOffHint" xml:space="preserve"><value>パスワードの保存は次回のログインから有効になります。&#10;今回入力したパスワードは保存できません。</value></data>
+  <data name="AllowSavingNextTime" xml:space="preserve"><value>次回から保存を許可</value></data>
+  <data name="SkipPasswordSaving" xml:space="preserve"><value>今はしない</value></data>
   <data name="LoginPopupFailed" xml:space="preserve">
     <value>ログインのポップアップを開けません。再試行してください。</value>
   </data>
@@ -853,6 +868,7 @@
   <data name="RefreshReminder" xml:space="preserve">
     <value>更新リマインダー</value>
   </data>
+  <data name="LoginRefreshShortcut" xml:space="preserve"><value>更新 · F5 または Ctrl+R</value></data>
   <data name="RefreshShortcut" xml:space="preserve">
     <value>更新 · Ctrl+R</value>
   </data>
@@ -973,6 +989,18 @@
   <data name="SelectedTagsCount" xml:space="preserve">
     <value>タグ · {0} ▾</value>
   </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>未ログイン</value>
+  </data>
+  <data name="SignInToSyncHistory" xml:space="preserve">
+    <value>CAPCOM ID でログインすると、最新の対戦履歴を同期できます。</value>
+  </data>
+  <data name="AccountSessionExpired" xml:space="preserve">
+    <value>ログイン期限切れ</value>
+  </data>
+  <data name="LastSignIn" xml:space="preserve">
+    <value>前回のログイン  {0}</value>
+  </data>
   <data name="SessionExpired" xml:space="preserve">
     <value>ログインの有効期限が切れました。再ログインしてください。</value>
   </data>
@@ -1033,7 +1061,7 @@
   <data name="SignOutConfirmation" xml:space="preserve">
     <value>「{0}」からログアウトしますか？
 
-この端末のログイン情報を削除します。ローカルの戦績は保持されます。</value>
+ローカルの戦績と保存済みのパスワードは保持されます。パスワードは「設定 → データ」で削除できます。</value>
   </data>
   <data name="SignedOutLocalKept" xml:space="preserve">
     <value>ログアウトしました。ローカルの戦績は保持されています。</value>
