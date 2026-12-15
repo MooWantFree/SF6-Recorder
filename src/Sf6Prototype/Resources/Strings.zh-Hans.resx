@@ -511,8 +511,8 @@
   <data name="LoadingScores" xml:space="preserve">
     <value>正在加载分数</value>
   </data>
-  <data name="AllowPasswordSaving" xml:space="preserve"><value>允许保存密码</value></data>
-  <data name="PasswordSavingHelp" xml:space="preserve"><value>在登录页关闭密码保存后，WebView2 仍可自动填入已保存的密码。</value></data>
+  <data name="AllowPasswordSaving" xml:space="preserve"><value>保存密码</value></data>
+  <data name="PasswordSavingHelp" xml:space="preserve"><value>开启后可在浏览器提示中选择是否保存密码。关闭后仍可自动填入已保存的密码。</value></data>
   <data name="PasswordPreferenceFailed" xml:space="preserve"><value>未能更改密码保存设置。</value></data>
   <data name="LoginPasswords" xml:space="preserve"><value>登录密码</value></data>
   <data name="ClearSavedPasswords" xml:space="preserve"><value>清除已保存密码</value></data>
@@ -522,10 +522,7 @@
   <data name="CloseLoginFirst" xml:space="preserve"><value>请先关闭登录窗口，再清除密码。</value></data>
   <data name="FinishSignIn" xml:space="preserve"><value>完成</value></data>
   <data name="SignInSucceeded" xml:space="preserve"><value>登录成功</value></data>
-  <data name="SignInPasswordPrompt" xml:space="preserve"><value>如有保存密码的提示，请先选择是否保存，再点「完成」。</value></data>
-  <data name="PasswordSavingOffHint" xml:space="preserve"><value>现在开启密码保存，将从下次登录起生效。&#10;刚才输入的密码无法在登录后保存。</value></data>
-  <data name="AllowSavingNextTime" xml:space="preserve"><value>下次允许保存密码</value></data>
-  <data name="SkipPasswordSaving" xml:space="preserve"><value>暂不开启</value></data>
+  <data name="SignInPasswordPrompt" xml:space="preserve"><value>如需保存密码，请在浏览器提示中点「保存」，再点「完成」。</value></data>
   <data name="LoginPopupFailed" xml:space="preserve">
     <value>登录弹窗未能打开, 请重试</value>
   </data>

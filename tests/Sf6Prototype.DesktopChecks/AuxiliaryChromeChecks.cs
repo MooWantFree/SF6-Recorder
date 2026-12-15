@@ -27,7 +27,7 @@ internal static class AuxiliaryChromeChecks
         var choice=new CloseChoiceWindow(null!);
         var popup=new ChromeContentWindow(true) {Title=Strings.OfficialCapcomSignIn,Width=640,Height=480};
         var retries=new List<LoginPage>();
-        var child=new LoginPage(popup,retries.Add);
+        var child=new LoginPage(popup,retries.Add,new ConnectionSettings().AllowPasswordSaving);
         popup.Body=child;
         popup.Closed+=(_,_)=>child.Children.OfType<IDisposable>().Single().Dispose();
         var windows=new Window[]{login,confirmation,notice,choice,popup};
@@ -47,9 +47,10 @@ internal static class AuxiliaryChromeChecks
             var mainButton=Refresh((LoginPage)login.Body!);
             var childButton=Refresh(child);
             static CheckBox Saving(LoginPage page)=>(CheckBox)page.FindName("PasswordSaving");
-            Check(Saving((LoginPage)login.Body!) is {IsChecked:false,IsEnabled:false} && Saving(child).ActualWidth>0 &&
-                AutomationProperties.GetName(Saving(child))==Strings.AllowPasswordSaving,"Login and popup expose opt-in saving after initialization");
-            foreach (var (enabled,buttonName) in new[]{(true,"FinishButton"),(false,"SkipSavingButton"),(false,"EnableNextTimeButton")})
+            Check(Saving((LoginPage)login.Body!) is {IsChecked:true,IsEnabled:false} &&
+                Saving(child) is {IsChecked:true,IsEnabled:false,ActualWidth:>0},
+                "Login and popup show saving enabled by default while the browser initializes");
+            foreach (var enabled in new[]{true,false})
             {
                 var dialog=MakeLogin(new() { AllowPasswordSaving=enabled });
                 try
@@ -57,25 +58,29 @@ internal static class AuxiliaryChromeChecks
                     var page=(LoginPage)dialog.Body!;
                     Check(Saving(page).IsChecked==enabled,"The login page restores the saved password preference");
                     var finished=false;
-                    var optedIn=false;
                     typeof(LoginPage).GetMethod("ShowSignedIn",BindingFlags.NonPublic|BindingFlags.Instance)!
-                        .Invoke(page,[(Action)(()=>finished=true),(Action)(()=>optedIn=true)]);
+                        .Invoke(page,[(Action)(()=>finished=true)]);
+                    var banner=(Border)page.FindName("SavedSessionBanner");
+                    if (!enabled)
+                    {
+                        Check(finished && banner.Visibility==Visibility.Collapsed,
+                            "Disabling saving finishes sign-in without another prompt");
+                        continue;
+                    }
                     dialog.ApplyTemplate();
                     var content=(FrameworkElement)dialog.Content;
                     var size=new Size(dialog.MinWidth,dialog.MinHeight);
                     content.Measure(size);content.Arrange(new Rect(size));content.UpdateLayout();
-                    var banner=(Border)page.FindName("SavedSessionBanner");
-                    var card=(Border)page.FindName("NextSignInCard");
-                    var button=(Button)page.FindName(buttonName);
-                    Check(!finished && !optedIn && !page.CanRefresh && ((DockPanel)page.FindName("Toolbar")).Visibility==Visibility.Collapsed &&
-                        button.ActualHeight>=30 && (banner.ActualHeight>0)==enabled && (card.ActualHeight>0)==!enabled,
-                        "Both sign-in outcomes wait for an explicit choice and replace the toolbar at minimum size");
-                    Check((page.Children.OfType<Microsoft.Web.WebView2.Wpf.WebView2>().Single().Visibility==Visibility.Visible)==enabled &&
-                        AutomationProperties.GetHelpText(enabled ? banner : card)==(enabled ? Strings.SignInPasswordPrompt : Strings.PasswordSavingOffHint),
-                        "Native password prompts stay visible when enabled and the next-login explanation appears otherwise");
-                    if(buttonName!="SkipSavingButton") Save(content,enabled ? "login-signed-in.png" : "login-next-time.png");
+                    var button=(Button)page.FindName("FinishButton");
+                    Check(!finished && !page.CanRefresh && ((DockPanel)page.FindName("Toolbar")).Visibility==Visibility.Collapsed &&
+                        button.ActualHeight>=30 && banner.ActualHeight>0,
+                        "The password reminder replaces the toolbar and waits for Done at minimum size");
+                    Check(page.Children.OfType<Microsoft.Web.WebView2.Wpf.WebView2>().Single().Visibility==Visibility.Visible &&
+                        AutomationProperties.GetHelpText(banner)==Strings.SignInPasswordPrompt,
+                        "The browser remains visible for its native password prompt");
+                    Save(content,"login-signed-in.png");
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Check(optedIn==(buttonName=="EnableNextTimeButton") && finished!=optedIn,"Only an explicit opt-in enables future saving");
+                    Check(finished,"Done finishes sign-in without changing the password preference");
                 }
                 finally { dialog.Close(); }
             }
@@ -103,7 +108,9 @@ internal static class AuxiliaryChromeChecks
                     Check(Equals(mainButton.ToolTip,Strings.LoginRefreshShortcut) && Equals(childButton.ToolTip,mainButton.ToolTip) &&
                         Strings.LoginRefreshShortcut.Contains("F5") && Strings.LoginRefreshShortcut.Contains("Ctrl+R") &&
                         !Strings.RefreshShortcut.Contains("F5"),$"Both sign-in windows show both shortcuts in {language}");
-                    Check(Strings.PasswordSavingOffHint.Split('\n').Length==2,$"The next-login explanation is split into two lines in {language}");
+                    Check(AutomationProperties.GetName(Saving(child))==Strings.AllowPasswordSaving &&
+                        Equals(Saving((LoginPage)login.Body!).ToolTip,Strings.PasswordSavingHelp),
+                        $"The password switch has a localized label and help in {language}");
                     Check(account.LastSignIn==Localization.Format(Strings.LastSignIn,instant.ToLocalTime().ToString("G",CultureInfo.GetCultureInfo(region))) &&
                         (account with {LastSignInUtc=null}).LastSignIn==Localization.Format(Strings.LastSignIn,"—"),
                         $"Account time uses the local zone and {region} format independently of {language}");

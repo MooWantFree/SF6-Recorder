@@ -511,8 +511,8 @@ Backup before import: {1}</value>
   <data name="LoadingScores" xml:space="preserve">
     <value>Loading scores</value>
   </data>
-  <data name="AllowPasswordSaving" xml:space="preserve"><value>Allow password saving</value></data>
-  <data name="PasswordSavingHelp" xml:space="preserve"><value>WebView2 may still fill saved passwords after you turn off saving on the sign-in page.</value></data>
+  <data name="AllowPasswordSaving" xml:space="preserve"><value>Save password</value></data>
+  <data name="PasswordSavingHelp" xml:space="preserve"><value>When enabled, you can choose to save your password in the browser prompt. Saved passwords can still autofill when this is off.</value></data>
   <data name="PasswordPreferenceFailed" xml:space="preserve"><value>Could not change the password saving preference.</value></data>
   <data name="LoginPasswords" xml:space="preserve"><value>Sign-in passwords</value></data>
   <data name="ClearSavedPasswords" xml:space="preserve"><value>Clear saved passwords</value></data>
@@ -522,10 +522,7 @@ Backup before import: {1}</value>
   <data name="CloseLoginFirst" xml:space="preserve"><value>Close the sign-in window before clearing passwords.</value></data>
   <data name="FinishSignIn" xml:space="preserve"><value>Done</value></data>
   <data name="SignInSucceeded" xml:space="preserve"><value>Signed in</value></data>
-  <data name="SignInPasswordPrompt" xml:space="preserve"><value>If WebView2 asks to save your password, choose an option before clicking Done.</value></data>
-  <data name="PasswordSavingOffHint" xml:space="preserve"><value>Password saving takes effect at your next sign-in.&#10;You can’t save the password you just entered.</value></data>
-  <data name="AllowSavingNextTime" xml:space="preserve"><value>Allow saving next time</value></data>
-  <data name="SkipPasswordSaving" xml:space="preserve"><value>Not now</value></data>
+  <data name="SignInPasswordPrompt" xml:space="preserve"><value>To save your password, click Save in the browser prompt before clicking Done.</value></data>
   <data name="LoginPopupFailed" xml:space="preserve">
     <value>Unable to open the sign-in popup. Try again.</value>
   </data>

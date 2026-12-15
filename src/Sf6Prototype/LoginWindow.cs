@@ -30,9 +30,8 @@ public sealed class LoginWindow : ChromeContentWindow
         Icon = (System.Windows.Media.ImageSource)FindResource("AppIcon");
         Title = Strings.SignInCapcom; Width = 1100; Height = 820; MinWidth = 800; MinHeight = 650;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;ShowInTaskbar=true;
-        _page = new LoginPage(this, page => RefreshPage(page, StartUrl)) { CanRefresh = false };
         _allowPasswordSaving = settings.AllowPasswordSaving;
-        _page.PasswordSaving.IsChecked = _allowPasswordSaving;
+        _page = new LoginPage(this, page => RefreshPage(page, StartUrl), _allowPasswordSaving) { CanRefresh = false };
         Body = _page;
         Loaded += async (_, _) => await InitializeAsync();
         _timer.Tick += async (_, _) => await CheckAsync();
@@ -137,7 +136,7 @@ public sealed class LoginWindow : ChromeContentWindow
             using var deferral = e.GetDeferral(); e.Handled = true;
             if (_closed || _finishing || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || uri.Scheme != "https") return;
             var popup = new ChromeContentWindow(true) { Owner = this, Icon = this.Icon, Title = Strings.OfficialCapcomSignIn, Width = 1000, Height = 800, MinWidth=640,MinHeight=480, ShowInTaskbar=true };
-            var child = new LoginPage(popup, p => RefreshPage(p, uri.AbsoluteUri)) { CanRefresh = false };
+            var child = new LoginPage(popup, p => RefreshPage(p, uri.AbsoluteUri), _allowPasswordSaving) { CanRefresh = false };
             popup.Body = child;
             var view = child.Browser;
             _popups.Add(popup);
@@ -199,22 +198,9 @@ public sealed class LoginWindow : ChromeContentWindow
                 data.GetProperty("buildId").GetString()!, _settings.RouteKey, list);
             _signedIn = _vault.Save(session);
             _timer.Stop();
-            _page.ShowSignedIn(Close, EnableSavingNextTime);
+            _page.ShowSignedIn(Close);
         }
         catch { _finishing = false; _page.SetMessage(Strings.LoginSaveFailed); }
-    }
-    private void EnableSavingNextTime()
-    {
-        if (_closed || _clearing) return;
-        // The form was already submitted. Only change the preference for future logins.
-        try { _changePasswordSaving(true); }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            Diagnostics.Write("login", "password_preference_failed", ex);
-            MessageWindow.Notice(this, Strings.PasswordPreferenceFailed, Strings.AllowPasswordSaving);
-            return;
-        }
-        Close();
     }
     protected override void OnClosing(CancelEventArgs e)
     {

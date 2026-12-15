@@ -14,9 +14,10 @@ public sealed partial class LoginPage : Grid
     internal WebView2 Browser { get; private set; } = new();
     public bool CanRefresh { get => RefreshLoginPage.IsEnabled; set => RefreshLoginPage.IsEnabled = value; }
 
-    public LoginPage(Window window, Action<LoginPage> refresh)
+    public LoginPage(Window window, Action<LoginPage> refresh, bool allowPasswordSaving)
     {
         InitializeComponent();
+        PasswordSaving.IsChecked = allowPasswordSaving;
         RefreshLoginPage.Click += (_, _) => { if (CanRefresh) refresh(this); };
         window.PreviewKeyDown += (_, e) =>
         {
@@ -35,23 +36,18 @@ public sealed partial class LoginPage : Grid
         Failure.Visibility = Visibility.Collapsed;
     }
 
-    internal void ShowSignedIn(Action finish, Action enableNextTime)
+    internal void ShowSignedIn(Action finish)
     {
         CanRefresh = false;
         Toolbar.Visibility = Visibility.Collapsed;
-        if (PasswordSaving.IsChecked == true)
+        if (PasswordSaving.IsChecked != true)
         {
-            // Leave the native password prompt visible and avoid moving keyboard focus.
-            SavedSessionBanner.Visibility = Visibility.Visible;
-            FinishButton.Click += (_, _) => finish();
+            finish();
+            return;
         }
-        else
-        {
-            Browser.Visibility = Visibility.Collapsed;
-            NextSignInCard.Visibility = Visibility.Visible;
-            SkipSavingButton.Click += (_, _) => finish();
-            EnableNextTimeButton.Click += (_, _) => enableNextTime();
-        }
+        // Leave the native password prompt visible and avoid moving keyboard focus.
+        SavedSessionBanner.Visibility = Visibility.Visible;
+        FinishButton.Click += (_, _) => finish();
     }
 
     internal void ResetBrowser()

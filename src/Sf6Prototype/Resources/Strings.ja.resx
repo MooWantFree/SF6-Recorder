@@ -511,8 +511,8 @@
   <data name="LoadingScores" xml:space="preserve">
     <value>スコアを読み込み中</value>
   </data>
-  <data name="AllowPasswordSaving" xml:space="preserve"><value>パスワードの保存を許可</value></data>
-  <data name="PasswordSavingHelp" xml:space="preserve"><value>ログイン画面で保存をオフにしても、WebView2 は保存済みのパスワードを自動入力することがあります。</value></data>
+  <data name="AllowPasswordSaving" xml:space="preserve"><value>パスワードを保存</value></data>
+  <data name="PasswordSavingHelp" xml:space="preserve"><value>オンにすると、ブラウザーの確認画面で保存するかどうかを選べます。オフにしても保存済みのパスワードは自動入力されます。</value></data>
   <data name="PasswordPreferenceFailed" xml:space="preserve"><value>パスワードの保存設定を変更できませんでした。</value></data>
   <data name="LoginPasswords" xml:space="preserve"><value>ログインパスワード</value></data>
   <data name="ClearSavedPasswords" xml:space="preserve"><value>保存済みパスワードを削除</value></data>
@@ -522,10 +522,7 @@
   <data name="CloseLoginFirst" xml:space="preserve"><value>ログイン画面を閉じてからパスワードを削除してください。</value></data>
   <data name="FinishSignIn" xml:space="preserve"><value>完了</value></data>
   <data name="SignInSucceeded" xml:space="preserve"><value>ログインしました</value></data>
-  <data name="SignInPasswordPrompt" xml:space="preserve"><value>パスワードの保存を確認する画面が表示された場合は、選択してから「完了」を押してください。</value></data>
-  <data name="PasswordSavingOffHint" xml:space="preserve"><value>パスワードの保存は次回のログインから有効になります。&#10;今回入力したパスワードは保存できません。</value></data>
-  <data name="AllowSavingNextTime" xml:space="preserve"><value>次回から保存を許可</value></data>
-  <data name="SkipPasswordSaving" xml:space="preserve"><value>今はしない</value></data>
+  <data name="SignInPasswordPrompt" xml:space="preserve"><value>パスワードを保存するには、ブラウザーの確認画面で「保存」を選んでから「完了」を押してください。</value></data>
   <data name="LoginPopupFailed" xml:space="preserve">
     <value>ログインのポップアップを開けません。再試行してください。</value>
   </data>
