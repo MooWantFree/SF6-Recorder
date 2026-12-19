@@ -3,7 +3,7 @@
   <UserControl.Resources>
     <DataTemplate x:Key="MatchRow">
       <local:HistoryTableGrid MinHeight="56" ModeWidth="{Binding ModeColumnWidth,RelativeSource={RelativeSource AncestorType=local:HistoryView}}" ScoreWidth="{Binding ScoreColumnWidth,RelativeSource={RelativeSource AncestorType=local:HistoryView}}" TagWidth="{Binding TagColumnWidth,RelativeSource={RelativeSource AncestorType=local:HistoryView}}" SnapsToDevicePixels="True">
-        <Border Style="{StaticResource ListScoreBadge}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding Result}">
+        <Border Style="{StaticResource ListScoreBadge}" HorizontalAlignment="Right" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip="{Binding Result}">
           <TextBlock Text="{Binding Battle.Score}" Style="{StaticResource Number}" FontSize="13" FontWeight="SemiBold"/>
         </Border>
         <Grid Grid.Column="1" Margin="8,0,8,0" VerticalAlignment="Center">
@@ -119,7 +119,7 @@
         <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border x:Name="ColumnHeaderHost" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
           <local:HistoryTableGrid x:Name="ColumnHeaders" ModeWidth="{Binding ModeColumnWidth,RelativeSource={RelativeSource AncestorType=local:HistoryView}}" ScoreWidth="{Binding ScoreColumnWidth,RelativeSource={RelativeSource AncestorType=local:HistoryView}}" TagWidth="{Binding TagColumnWidth,RelativeSource={RelativeSource AncestorType=local:HistoryView}}" SnapsToDevicePixels="True">
-            <TextBlock Text="{DynamicResource I18n.RoundScore}" Style="{StaticResource ColumnLabel}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{DynamicResource I18n.RoundScore}" Style="{StaticResource ColumnLabel}" HorizontalAlignment="Right" Margin="0,0,14,0"/>
             <TextBlock Grid.Column="1" Text="{DynamicResource I18n.YourCharacter}" Style="{StaticResource ColumnLabel}" Margin="48,0,8,0"/>
             <TextBlock Grid.Column="3" Text="{DynamicResource I18n.OpponentCharacter}" Style="{StaticResource ColumnLabel}" Margin="48,0,8,0"/>
             <TextBlock Grid.Column="4" Text="{DynamicResource I18n.Mode}" Style="{StaticResource ColumnLabel}" Margin="4,0,4,0" Visibility="{Binding ShowModeColumn,RelativeSource={RelativeSource AncestorType=local:HistoryView},Converter={StaticResource VisibleWhenTrue}}"/>

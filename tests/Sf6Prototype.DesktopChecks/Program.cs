@@ -24,7 +24,7 @@ internal static class Program
         app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri($"pack://application:,,,/{assembly};component/Themes/Utility.xaml")});
         if(args.Contains("--match-end-follow-capture")) {MatchEndFollowChecks.Capture();app.Shutdown();return;}
         if(args.Contains("--cancellation-checks")) {Console.WriteLine($"Passed {CancellationChecks.Run()} cancellation checks.");app.Shutdown();return;}
-        if(args.Contains("--localization-checks")) {Console.WriteLine($"Passed {LocalizationChecks.Run()} localization checks.");app.Shutdown();return;}
+        if(args.Contains("--localization-checks")) {Console.WriteLine($"Passed {LocalizationChecks.Run()+OpponentChromeChecks.Run()} localization checks.");app.Shutdown();return;}
         var main=new MainWindow();
         count+=StatusFileChecks.Run(main);
         main.ApplyTemplate();main.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ContextIdle);

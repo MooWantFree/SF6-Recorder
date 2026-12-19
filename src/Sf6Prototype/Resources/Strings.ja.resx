@@ -1449,6 +1449,13 @@
   <data name="StatsRetry" xml:space="preserve"><value>再試行</value></data>
   <data name="StatsGames" xml:space="preserve"><value>対戦数</value></data>
   <data name="StatsRate" xml:space="preserve"><value>勝率</value></data>
+  <data name="StatsOfficialRate" xml:space="preserve"><value>同ランク勝率</value></data>
+  <data name="StatsDifference" xml:space="preserve"><value>差</value></data>
+  <data name="StatsDifferenceHint" xml:space="preserve"><value>個人の勝率から同ランク勝率を引いた差（ポイント）</value></data>
+  <data name="StatsOfficialHint" xml:space="preserve"><value>選択中のキャラクターと同じランク帯での月間対戦勝率です。ランクマッチのクラシックとモダンを合算しています。</value></data>
+  <data name="StatsOfficialScope" xml:space="preserve"><value>今シーズンのランクがあるキャラクターを選び、全モードまたはランクマッチを選択してください。</value></data>
+  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>公式データを取得できません</value></data>
+  <data name="StatsSmallSample" xml:space="preserve"><value>* 対戦数が少ないため参考値です。</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>使用キャラ数</value></data>
   <data name="StatsVs" xml:space="preserve"><value>{0}の対戦相手</value></data>
   <data name="StatsNoRivals" xml:space="preserve"><value>該当する対戦相手がいません</value></data>

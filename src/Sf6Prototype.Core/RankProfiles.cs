@@ -28,15 +28,18 @@ public record CharacterRank(int CharacterId,string Name,int? Lp,int? Mr,int? Lea
     public string LpText => Lp<0 ? ScoreDisplay.NewChallenger : Ranked && Lp>=0 ? Lp.Value.ToString("N0") : "—";
     public string MrText => Mr>0 ? Mr.Value.ToString("N0") : "—";
     public int? BadgeId => !Ranked ? null : ResolvedLeagueRank>=36 || Mr>0 ? MasterTier : ResolvedLeagueRank;
+    private static readonly string[] Tiers = ["Rookie","Iron","Bronze","Silver","Gold","Platinum","Diamond","Master"];
+    // Buckler's combined matchup chart groups five stars per league and all Master divisions together.
+    public int? MatchupTier() => !Ranked ? null : Mr > 0 || ResolvedLeagueRank >= 36 ? 8 : (ResolvedLeagueRank - 1) / 5 + 1;
+    public static string TierName(int tier) => Tiers[tier - 1];
     public string RankName
     {
         get
         {
             if(!Ranked) return Lp<0 ? ScoreDisplay.NewChallenger : LeagueRank==null ? "—" : "Unranked";
             if(ResolvedLeagueRank>=36 || Mr>0) return MasterTier switch {37=>"Legend",40=>"High Master",41=>"Grand Master",42=>"Ultimate Master",_=>"Master"};
-            var tiers=new[]{"Rookie","Iron","Bronze","Silver","Gold","Platinum","Diamond"};
             var stars=new[]{"I","II","III","IV","V"};
-            return ResolvedLeagueRank is >=1 and <=35 ? $"{tiers[(ResolvedLeagueRank.Value-1)/5]} {stars[(ResolvedLeagueRank.Value-1)%5]}" : "—";
+            return ResolvedLeagueRank is >=1 and <=35 ? $"{TierName((ResolvedLeagueRank.Value-1)/5+1)} {stars[(ResolvedLeagueRank.Value-1)%5]}" : "—";
         }
     }
 }

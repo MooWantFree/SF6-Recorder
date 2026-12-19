@@ -30,7 +30,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="0.38*" MinWidth="360"/><ColumnDefinition Width="0.62*"/></Grid.ColumnDefinitions>
         <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="0,0,0,4">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" Height="56" Margin="18,0">
+            <Grid DockPanel.Dock="Top" Height="56" Margin="68,0,16,0">
               <TextBlock Text="{DynamicResource I18n.Character}" Style="{StaticResource SkeletonHeading}"/>
               <TextBlock Text="{DynamicResource I18n.StatsRate}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
             </Grid>
@@ -41,12 +41,13 @@
           <DockPanel>
             <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Width="118" Height="14" CornerRadius="4"
                     Margin="18,21" Background="{StaticResource Line}"/>
-            <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceMuted}" Height="32" Padding="18,0,24,0">
+            <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceMuted}" Height="32" Padding="18,0,26,0">
               <DockPanel VerticalAlignment="Center">
-                <TextBlock DockPanel.Dock="Right" Width="84" Style="{StaticResource Caption}" TextAlignment="Right" Text="{DynamicResource I18n.StatsRate}"/>
-                <TextBlock DockPanel.Dock="Right" Width="82" Style="{StaticResource Caption}" TextAlignment="Right" Text="{DynamicResource I18n.StatsGames}"/>
-                <TextBlock Width="180" Text="{DynamicResource I18n.OpponentCharacter}" Style="{StaticResource Caption}"/>
-                <TextBlock Text="50%" Margin="0,0,12,0" TextAlignment="Center" Style="{StaticResource Caption}"/>
+                <TextBlock DockPanel.Dock="Right" Width="84" Style="{StaticResource Caption}" TextAlignment="Right" Text="{DynamicResource I18n.StatsDifference}"/>
+                <TextBlock DockPanel.Dock="Right" Width="96" Style="{StaticResource Caption}" TextAlignment="Right" Text="{DynamicResource I18n.StatsOfficialRate}"/>
+                <TextBlock Margin="42,0,12,0" Width="114" Text="{DynamicResource I18n.OpponentCharacter}" Style="{StaticResource Caption}"/>
+                <TextBlock Width="76" Style="{StaticResource Caption}" TextAlignment="Right" Text="{DynamicResource I18n.StatsGames}"/>
+                <TextBlock Margin="20,0,10,0" TextAlignment="Center" Style="{StaticResource Caption}" Text="{DynamicResource I18n.StatsRate}"/>
               </DockPanel>
             </Border>
             <local:StatsSkeletonRows Kind="Rivals" Margin="18,0,26,0"/>

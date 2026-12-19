@@ -4,6 +4,48 @@ namespace Sf6Prototype;
 
 public partial class MainWindow
 {
+    private OfficialMatchups? _official;
+    private CancellationTokenSource? _officialCancellation;
+    private Task _officialDownload = Task.CompletedTask;
+    private DateTimeOffset _officialRetry;
+
+    private void EnsureOfficialMatchups()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var month = OfficialMatchups.LatestMonth(now);
+        if (_exitRequested || !_officialDownload.IsCompleted || now < _officialRetry || _official?.Month >= month) return;
+        _officialDownload = LoadOfficialMatchupsAsync(month);
+    }
+
+    private async Task LoadOfficialMatchupsAsync(DateOnly month)
+    {
+        using var cancellation = _officialCancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+        try
+        {
+            _official ??= await Task.Run(() => OfficialMatchups.Read(App.DataDirectory), token);
+            token.ThrowIfCancellationRequested();
+            if (App.Capture || _official?.Month >= month) return;
+            Stats.SetOfficial(_official, loading:true);
+            var chart = await OfficialMatchups.FetchAsync(_settings, month, token);
+            token.ThrowIfCancellationRequested();
+            _official = chart;
+            await Task.Run(() => chart.Save(App.DataDirectory), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Delayed publication or a network failure must not hide the last available chart.
+            _officialRetry = DateTimeOffset.UtcNow.AddMinutes(5);
+            Diagnostics.Write("matchups", "update", ex);
+        }
+        finally
+        {
+            _officialCancellation = null;
+            if (!_exitRequested) Stats.SetOfficial(_official, loading:false);
+        }
+    }
+
     private Task SynchronizeAsync()
     {
         ClosePlayerSearch();

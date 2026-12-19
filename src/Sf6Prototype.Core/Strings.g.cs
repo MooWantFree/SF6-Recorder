@@ -517,6 +517,8 @@ public static class Strings
     public static string StatsCriticalArt => Localization.Get(nameof(StatsCriticalArt));
     public static string StatsDamage => Localization.Get(nameof(StatsDamage));
     public static string StatsDescending => Localization.Get(nameof(StatsDescending));
+    public static string StatsDifference => Localization.Get(nameof(StatsDifference));
+    public static string StatsDifferenceHint => Localization.Get(nameof(StatsDifferenceHint));
     public static string StatsDrive => Localization.Get(nameof(StatsDrive));
     public static string StatsDuration => Localization.Get(nameof(StatsDuration));
     public static string StatsEmpty => Localization.Get(nameof(StatsEmpty));
@@ -536,6 +538,10 @@ public static class Strings
     public static string StatsModes => Localization.Get(nameof(StatsModes));
     public static string StatsNavigation => Localization.Get(nameof(StatsNavigation));
     public static string StatsNoRivals => Localization.Get(nameof(StatsNoRivals));
+    public static string StatsOfficialHint => Localization.Get(nameof(StatsOfficialHint));
+    public static string StatsOfficialRate => Localization.Get(nameof(StatsOfficialRate));
+    public static string StatsOfficialScope => Localization.Get(nameof(StatsOfficialScope));
+    public static string StatsOfficialUnavailable => Localization.Get(nameof(StatsOfficialUnavailable));
     public static string StatsOffline => Localization.Get(nameof(StatsOffline));
     public static string StatsOverdrive => Localization.Get(nameof(StatsOverdrive));
     public static string StatsOwn => Localization.Get(nameof(StatsOwn));
@@ -556,6 +562,7 @@ public static class Strings
     public static string StatsSecond => Localization.Get(nameof(StatsSecond));
     public static string StatsSeconds => Localization.Get(nameof(StatsSeconds));
     public static string StatsShortTime => Localization.Get(nameof(StatsShortTime));
+    public static string StatsSmallSample => Localization.Get(nameof(StatsSmallSample));
     public static string StatsStun => Localization.Get(nameof(StatsStun));
     public static string StatsStunned => Localization.Get(nameof(StatsStunned));
     public static string StatsStuns => Localization.Get(nameof(StatsStuns));

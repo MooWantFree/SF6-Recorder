@@ -75,10 +75,10 @@ public partial class HistoryView : UserControl
             if(e.Key is System.Windows.Input.Key.End or System.Windows.Input.Key.PageDown or System.Windows.Input.Key.Down) { _hasScrolled=true; DemandMore(); }
             else StopAutoLoad();
         };
+        TableLayout.AlignHeader(ColumnHeaderHost, MatchesList);
         MatchesList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_,e) =>
         {
             if(e.OriginalSource is not ScrollViewer viewer) return;
-            UpdateColumnHeaderBounds(viewer);
             UpdateLoadingIndicator();
             if(!_rebuilding)
             {
@@ -90,34 +90,12 @@ public partial class HistoryView : UserControl
                 else if(!NearEnd(viewer)) _scrollDemand=false;
             }
         }));
-        MatchesList.Loaded += (_,_) => { UpdateColumnHeaderBounds(FindViewer(MatchesList)); UpdateLoadingIndicator(); if(_ready && _pendingRestore!=null) ApplyFilter(preserveViewport:true); };
-        MatchesList.SizeChanged += (_,_) => UpdateColumnHeaderBounds(FindViewer(MatchesList));
-        ColumnHeaderHost.SizeChanged += (_,_) => UpdateColumnHeaderBounds(FindViewer(MatchesList));
+        MatchesList.Loaded += (_,_) => { UpdateLoadingIndicator(); if(_ready && _pendingRestore!=null) ApplyFilter(preserveViewport:true); };
         _searchTimer.Tick += (_, _) => { _searchTimer.Stop(); ApplyFilter(); };
         Unloaded += (_, _) => {_searchTimer.Stop();ClosePickers();};
         IsVisibleChanged += (_,_) => { if(IsVisible && _ready && _pendingRestore!=null) ApplyFilter(preserveViewport:true); };
     }
-    private void UpdateColumnHeaderBounds(ScrollViewer? viewer)
-    {
-        if(viewer?.Template?.FindName("PART_ScrollContentPresenter",viewer) is not ScrollContentPresenter viewport ||
-            viewport.ActualWidth<=0 || ColumnHeaderHost.ActualWidth<=0) return;
-        // Use the actual viewport, including the native theme's scrollbar minimum and list insets.
-        var left=viewport.TranslatePoint(new Point(),ColumnHeaderHost).X;
-        var right=viewport.TranslatePoint(new Point(viewport.ActualWidth,0),ColumnHeaderHost).X;
-        var margin=new Thickness(Math.Max(0,left),0,Math.Max(0,ColumnHeaderHost.ActualWidth-right),0);
-        if(Math.Abs(ColumnHeaders.Margin.Left-margin.Left)>.01 || Math.Abs(ColumnHeaders.Margin.Right-margin.Right)>.01)
-            ColumnHeaders.Margin=margin;
-    }
-    private static ScrollViewer? FindViewer(DependencyObject parent)
-    {
-        for(var i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
-        {
-            var child=VisualTreeHelper.GetChild(parent,i);
-            if(child is ScrollViewer viewer) return viewer;
-            if(FindViewer(child) is { } nested) return nested;
-        }
-        return null;
-    }
+    private static ScrollViewer? FindViewer(DependencyObject parent) => TableLayout.FindViewer(parent);
     public void Bind(Archive archive) => _archive = archive;
     public void RefreshLanguage()
     {

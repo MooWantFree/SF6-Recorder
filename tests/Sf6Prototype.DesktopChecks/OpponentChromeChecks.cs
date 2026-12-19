@@ -52,6 +52,9 @@ internal static class OpponentChromeChecks
                     Check(name.ActualWidth>=160 && Right(name)<=Left(refresh) && Right(uid)<=Left(refresh),$"Opponent identity and refresh do not overlap at {size.Width} DIP in {language}");
                     Check(Right(refresh)<=Left(captions) && Right(captions)<=title.ActualWidth,$"Opponent window controls stay on screen at {size.Width} DIP in {language}");
                     Check(ranks.ActualHeight>=180 && ranks.TranslatePoint(new Point(0,0),root).Y>=title.ActualHeight,$"Rank results retain usable space below the integrated title at {size.Width} DIP in {language}");
+                    Check(ranks.Columns[0].Header is TextBlock {ActualWidth: > 0} character && character.Text==Strings.Character &&
+                        ranks.Columns[1].Header is TextBlock {ActualWidth: > 0} rank && rank.Text==Strings.RankLp &&
+                        Equals(ranks.Columns[2].Header,"MR"), $"Open rank table headers follow {language} at {size.Width} DIP");
                     Save(root,$"opponent-{language}-{size.Width}x{size.Height}.png");
                 }
             }

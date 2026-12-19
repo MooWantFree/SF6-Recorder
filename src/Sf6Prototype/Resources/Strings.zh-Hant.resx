@@ -1449,6 +1449,13 @@
   <data name="StatsRetry" xml:space="preserve"><value>重試</value></data>
   <data name="StatsGames" xml:space="preserve"><value>對戰場次</value></data>
   <data name="StatsRate" xml:space="preserve"><value>勝率</value></data>
+  <data name="StatsOfficialRate" xml:space="preserve"><value>同段位勝率</value></data>
+  <data name="StatsDifference" xml:space="preserve"><value>差值</value></data>
+  <data name="StatsDifferenceHint" xml:space="preserve"><value>個人勝率減去同段位勝率，單位為百分點。</value></data>
+  <data name="StatsOfficialHint" xml:space="preserve"><value>該角色目前大段位下，對戰各角色的每月排位賽勝率，合併經典與現代操作。</value></data>
+  <data name="StatsOfficialScope" xml:space="preserve"><value>請選擇本賽季有段位的單一角色，模式選全模式或排位賽。</value></data>
+  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>官網資料暫時無法使用</value></data>
+  <data name="StatsSmallSample" xml:space="preserve"><value>* 對戰場次較少，僅供參考。</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>使用角色數</value></data>
   <data name="StatsVs" xml:space="preserve"><value>{0} 的對局</value></data>
   <data name="StatsNoRivals" xml:space="preserve"><value>暫無符合條件的對手</value></data>

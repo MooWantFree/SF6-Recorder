@@ -1449,6 +1449,13 @@ Local match records and saved passwords will be kept. To clear passwords, go to 
   <data name="StatsRetry" xml:space="preserve"><value>Retry</value></data>
   <data name="StatsGames" xml:space="preserve"><value>Matches</value></data>
   <data name="StatsRate" xml:space="preserve"><value>Win rate</value></data>
+  <data name="StatsOfficialRate" xml:space="preserve"><value>Rank win rate</value></data>
+  <data name="StatsDifference" xml:space="preserve"><value>Difference</value></data>
+  <data name="StatsDifferenceHint" xml:space="preserve"><value>Personal win rate minus the same-rank win rate, in percentage points.</value></data>
+  <data name="StatsOfficialHint" xml:space="preserve"><value>Monthly ranked win rate for this matchup at the selected fighter’s current rank, combining Classic and Modern controls.</value></data>
+  <data name="StatsOfficialScope" xml:space="preserve"><value>Select a ranked fighter in the current season and choose All modes or Ranked.</value></data>
+  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>CFN stats unavailable</value></data>
+  <data name="StatsSmallSample" xml:space="preserve"><value>* Few matches. Interpret with care.</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>Characters played</value></data>
   <data name="StatsVs" xml:space="preserve"><value>{0} matchups</value></data>
   <data name="StatsNoRivals" xml:space="preserve"><value>No matching opponents</value></data>

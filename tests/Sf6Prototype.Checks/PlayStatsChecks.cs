@@ -71,6 +71,28 @@ internal static class PlayStatsChecks
         Check(empty.Overall.Rate==null && empty.Characters.Length==0,"An empty ACT has no win rate");
         cache.SaveScores(id,json,when.AddMinutes(1));
         Check(cache.Stats(id)?.FetchedAt==when.AddMinutes(1),"Existing score fetches populate the stats cache");
+        var release = new DateTimeOffset(2026,1,8,1,30,0,TimeSpan.Zero);
+        Check(OfficialMatchups.LatestMonth(release.AddSeconds(-1))==new DateOnly(2025,11,1) &&
+            OfficialMatchups.LatestMonth(release)==new DateOnly(2025,12,1), "Official month rolls over on the second Thursday in UTC");
+        int? Tier(int? league, int lp, int? mr=null) => new CharacterRank(1,"",lp,mr,league,null).MatchupTier();
+        Check(Tier(1,0)==1 && Tier(5,999)==1 && Tier(6,1000)==2 && Tier(null,18999)==6 && Tier(35,24999)==7 &&
+            Tier(36,25000,1850)==8 && Tier(37,25000)==8 && Tier(39,0)==null && Tier(null,-1)==null,
+            "Official league groups stars, respects unranked sentinels and includes all Master divisions");
+        var chartJson = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { diaData=new { c=new {
+            ci_sort=Enumerable.Range(1,8).ToDictionary(t=>t,t=>new { records=new[] {
+                new { id=16, values=new[] { new { _oid=21, val="5.072", sf=1 }, new { _oid=16, val="-", sf=0 },
+                    new { _oid=4, val="-.---", sf=0 }, new { _oid=1, val=$"{t}.000", sf=0 } } } } })
+        } } });
+        var chart = OfficialMatchups.Parse(new DateOnly(2026,11,1),chartJson);
+        chart.Save(dir);
+        var saved=OfficialMatchups.Read(dir)!;
+        Check(saved.Month==chart.Month && saved.Find(8,16,21)==new OfficialRate(5072,true) &&
+            saved.Find(7,16,1)==new OfficialRate(7000,false) && saved.Find(8,16,1)==new OfficialRate(8000,false),
+            "Official cache preserves directional matchup IDs, league and small samples in hundredths of a percent");
+        Check(saved.Find(7,16,16)==null && saved.Find(7,16,4)==null && saved.Find(7,21,16)==null,
+            "Mirror, missing and unreported rates remain unavailable");
+        File.WriteAllText(Path.Combine(dir,"official-matchups.json"),"{");
+        Check(OfficialMatchups.Read(dir)==null,"Damaged public cache does not prevent profile display");
         return checks;
     }
 }

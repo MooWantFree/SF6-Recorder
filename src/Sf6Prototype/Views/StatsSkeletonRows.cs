@@ -59,8 +59,9 @@ public sealed class StatsSkeletonRows : FrameworkElement
                 case StatsRowKind.Rivals:
                     Bar(0, y, 32, 32, track);
                     Bar(42, y, name);
-                    Bar(180, y, width - 356, 7, track);
-                    Bar(width - 114, y, 30);
+                    Bar(214, y, 30);
+                    Bar(264, y, width - 454, 24, track);
+                    Bar(width - 134, y, 50);
                     Bar(width - 50, y, 50);
                     break;
                 case StatsRowKind.Legend:

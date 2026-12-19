@@ -42,7 +42,7 @@ internal static class HistoryAlignmentChecks
                 xh+=header.ColumnDefinitions[i].ActualWidth;xr+=row.ColumnDefinitions[i].ActualWidth;
             }
             Check(equal,$"All header and row column boundaries align: {scenario}");
-            foreach(var column in new[]{1,3,4,5,6,7})
+            foreach(var column in new[]{0,1,3,4,5,6,7})
             {
                 var h=header.Children.OfType<TextBlock>().Single(t=>Grid.GetColumn(t)==column);
                 if(h.Visibility!=Visibility.Visible)continue;
@@ -50,7 +50,7 @@ internal static class HistoryAlignmentChecks
                 var text=column==7 && ((MatchListRow)row.DataContext).Tags.Count==0
                     ? (FrameworkElement)Descendants<Border>(cell).Single(b=>b.Name=="AddTagHint")
                     : cell as TextBlock ?? Descendants<TextBlock>(cell).First();
-                Check(column is 5 or 6 ? Near(Right(h),Right(text)) : Near(Left(h),Left(text)),
+                Check(column is 0 or 5 or 6 ? Near(Right(h),Right(text)) : Near(Left(h),Left(text)),
                     $"Header text anchor matches its cell in column {column}: {scenario}");
             }
         }

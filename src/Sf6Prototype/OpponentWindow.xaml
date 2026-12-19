@@ -33,9 +33,23 @@
     <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0,2"><Grid>
       <DataGrid x:Name="RankGrid" RowHeight="46" SelectionMode="Single" AutomationProperties.Name="{DynamicResource I18n.PlayerCharacterRanks}">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="{DynamicResource I18n.Character}" Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Content="{Binding Image}" Style="{StaticResource Portrait}" Width="32" Height="32"/><TextBlock Text="{Binding Name}" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="{DynamicResource I18n.RankLp}" Width="260"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Style="{StaticResource Number}" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource Ink}"><Run Text="{Binding Rank.RankName,Mode=OneWay}" Foreground="{Binding Rank,Converter={StaticResource RankColor}}"/><Run Text="{Binding LpSuffix,Mode=OneWay}"/></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-          <DataGridTextColumn x:Name="MrColumn" Header="MR" Binding="{Binding Rank.MrText}" Width="90"/>
+          <!-- Resolve translations on visual elements so open windows receive language changes. -->
+          <DataGridTemplateColumn HeaderStyle="{StaticResource CharacterColumnHeader}" Width="*">
+            <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource I18n.Character}"/></DataGridTemplateColumn.Header>
+            <DataGridTemplateColumn.CellTemplate><DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <ContentControl Content="{Binding Image}" Style="{StaticResource Portrait}" Width="32" Height="32"/>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn HeaderStyle="{StaticResource NumberColumnHeader}" Width="260">
+            <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource I18n.RankLp}"/></DataGridTemplateColumn.Header>
+            <DataGridTemplateColumn.CellTemplate><DataTemplate>
+              <TextBlock Style="{StaticResource NumberCell}" FontSize="12" Foreground="{StaticResource Ink}"><Run Text="{Binding Rank.RankName,Mode=OneWay}" Foreground="{Binding Rank,Converter={StaticResource RankColor}}"/><Run Text="{Binding LpSuffix,Mode=OneWay}"/></TextBlock>
+            </DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn x:Name="MrColumn" Header="MR" HeaderStyle="{StaticResource NumberColumnHeader}" ElementStyle="{StaticResource NumberCell}" Binding="{Binding Rank.MrText}" Width="90"/>
         </DataGrid.Columns>
       </DataGrid>
       <TextBlock x:Name="EmptyText" Foreground="{StaticResource Ink3}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>

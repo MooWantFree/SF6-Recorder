@@ -115,6 +115,7 @@ public partial class MainWindow : ChromeWindow
         History.TagsChanged += ()=>ReloadLocal(preserveViewport:true,refreshImages:false);
         Scores.DataRequested += () => _ = EnsureScoreRangeAsync();
         Stats.MatchupsRequested += LoadMatchupsAsync;
+        Stats.OfficialRequested += EnsureOfficialMatchups;
         Stats.RetryRequested += () => _ = EnsureCurrentViewAsync();
         Stats.ScopeChanged += () => { if (_ready && PageTabs.SelectedIndex == 2) RefreshViewedPlayerUi(); };
         PreviewMouseDown += async (_,e) =>
@@ -790,6 +791,8 @@ public partial class MainWindow : ChromeWindow
     private async Task StopBackgroundDownloadsAsync()
     {
         _imageRefreshTimer.Stop();
+        _officialCancellation?.Cancel();
+        await _officialDownload;
         if(_characterNames!=null) await _characterNames.CancelAsync();
         var downloads=_imageDownloads;
         if(downloads!=null) await downloads.DisposeAsync();

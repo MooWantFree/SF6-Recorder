@@ -15,17 +15,18 @@
     </Style>
     <Style x:Key="SortHeader" TargetType="Button" BasedOn="{StaticResource GhostButton}">
       <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{StaticResource Ink2}"/>
-      <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="Padding" Value="0,0,2,0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="Padding" Value="0"/>
       <Setter Property="Height" Value="32"/>
       <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="{Binding Tag,RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,4,0"/>
-          <TextBlock Text="{Binding}"/>
+          <TextBlock Text="{Binding Tag,RelativeSource={RelativeSource AncestorType=Button}}" Width="14" FontWeight="SemiBold"/>
+          <TextBlock x:Name="SortLabel" Text="{Binding}"/>
         </StackPanel>
       </DataTemplate></Setter.Value></Setter>
       <Style.Triggers>
-        <Trigger Property="Tag" Value="↑"><Setter Property="Foreground" Value="{StaticResource AccentText}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
-        <Trigger Property="Tag" Value="↓"><Setter Property="Foreground" Value="{StaticResource AccentText}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+        <Trigger Property="Tag" Value="↑"><Setter Property="Foreground" Value="{StaticResource AccentText}"/></Trigger>
+        <Trigger Property="Tag" Value="↓"><Setter Property="Foreground" Value="{StaticResource AccentText}"/></Trigger>
+        <Trigger Property="HorizontalContentAlignment" Value="Center"><Setter Property="Padding" Value="0,0,14,0"/></Trigger>
       </Style.Triggers>
     </Style>
     <DataTemplate x:Key="TrendHeading">
@@ -181,10 +182,12 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="0.38*" MinWidth="360"/><ColumnDefinition Width="0.62*"/></Grid.ColumnDefinitions>
         <Border Style="{StaticResource Card}" Margin="0,0,14,0" Padding="0,0,0,4">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" Height="56" Margin="18,0">
-              <TextBlock Text="{DynamicResource I18n.Character}" Style="{StaticResource Heading}"/>
-              <TextBlock Text="{DynamicResource I18n.StatsRate}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-            </Grid>
+            <Border DockPanel.Dock="Top" x:Name="FighterHeaderHost" Height="56">
+              <Grid>
+                <TextBlock Text="{DynamicResource I18n.Character}" Style="{StaticResource Heading}" Margin="68,0,0,0"/>
+                <TextBlock Text="{DynamicResource I18n.StatsRate}" Style="{StaticResource Caption}" Margin="0,0,16,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
             <ListBox x:Name="Fighters" BorderThickness="0" Padding="0" Background="Transparent" ItemContainerStyle="{StaticResource StatRow}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="FighterChanged" AutomationProperties.Name="{DynamicResource I18n.Character}">
               <ListBox.ItemTemplate><DataTemplate>
@@ -207,15 +210,19 @@
         </Border>
         <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0,0,0,4">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" Height="56" Margin="18,0">
+            <DockPanel DockPanel.Dock="Top" Height="56" Margin="18,0">
+              <TextBlock x:Name="OfficialScope" DockPanel.Dock="Right" Style="{StaticResource Caption}" Margin="12,0,0,0"
+                         VerticalAlignment="Center" ToolTip="{DynamicResource I18n.StatsOfficialHint}"/>
               <TextBlock x:Name="RivalTitle" Style="{StaticResource Heading}" TextTrimming="CharacterEllipsis"/>
-            </Grid>
-            <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceMuted}" Padding="18,0,24,0">
+            </DockPanel>
+            <Border DockPanel.Dock="Top" x:Name="RivalHeaderHost" Background="{StaticResource SurfaceMuted}">
               <DockPanel>
-                <Button x:Name="ByRate" DockPanel.Dock="Right" Width="84" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsRate}" Click="SortClicked"/>
-                <Button x:Name="ByMatches" DockPanel.Dock="Right" Width="82" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsGames}" Click="SortClicked"/>
-                <TextBlock DockPanel.Dock="Left" Width="180" Text="{DynamicResource I18n.OpponentCharacter}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                <TextBlock Text="50%" Margin="0,0,12,0" TextAlignment="Center" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                <Border DockPanel.Dock="Right" Width="18"/>
+                <Button x:Name="ByDifference" DockPanel.Dock="Right" Width="84" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsDifference}" ToolTip="{DynamicResource I18n.StatsDifferenceHint}" Click="SortClicked"/>
+                <Button x:Name="ByOfficial" DockPanel.Dock="Right" Width="96" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsOfficialRate}" Click="SortClicked"/>
+                <TextBlock DockPanel.Dock="Left" Margin="60,0,12,0" Width="114" Text="{DynamicResource I18n.OpponentCharacter}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                <Button x:Name="ByMatches" DockPanel.Dock="Left" Width="76" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsGames}" Click="SortClicked"/>
+                <Button x:Name="ByRate" Margin="20,0,10,0" HorizontalContentAlignment="Center" Style="{StaticResource SortHeader}" Content="{DynamicResource I18n.StatsRate}" Click="SortClicked"/>
               </DockPanel>
             </Border>
             <Grid>
@@ -225,16 +232,28 @@
                   <ItemsControl.ItemTemplate><DataTemplate>
                     <Border Padding="18,7" BorderBrush="{StaticResource LineSubtle}" BorderThickness="0,0,0,1">
                       <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Rate}" Width="84" FontSize="15" FontWeight="SemiBold" Style="{StaticResource Number}" Foreground="{Binding Color}" TextAlignment="Right" VerticalAlignment="Center"/>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Matches}" Width="82" FontSize="14" Style="{StaticResource Number}" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DifferenceText}" Width="84" FontSize="14" TextAlignment="Right" VerticalAlignment="Center" ToolTip="{DynamicResource I18n.StatsDifferenceHint}">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Number}">
+                              <Setter Property="Foreground" Value="{StaticResource Ink2}"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding DifferenceSign}" Value="1"><Setter Property="Foreground" Value="{StaticResource Win}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding DifferenceSign}" Value="-1"><Setter Property="Foreground" Value="{StaticResource Loss}"/></DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding OfficialText}" Width="96" FontSize="14" Style="{StaticResource Number}" Foreground="{StaticResource Ink2}" TextAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding OfficialHint}"/>
                         <ContentControl DockPanel.Dock="Left" Content="{Binding Image}" Style="{StaticResource Portrait}" Width="32" Height="32"/>
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Margin="10,0,12,0" Width="126" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        <Grid VerticalAlignment="Center" Margin="0,0,10,0">
-                          <Border Background="{StaticResource SegmentTrack}" Height="7" CornerRadius="3.5"/>
-                          <Grid Height="7"><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Filled}"/><ColumnDefinition Width="{Binding Remaining}"/></Grid.ColumnDefinitions>
-                            <Border Background="{Binding Color}" CornerRadius="3.5"/>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Margin="10,0,12,0" Width="114" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Matches}" Width="76" FontSize="14" Style="{StaticResource Number}" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <Grid VerticalAlignment="Center" Margin="20,0,10,0" Height="24">
+                          <Border Background="{StaticResource SurfaceMuted}" CornerRadius="5"/>
+                          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Filled}"/><ColumnDefinition Width="{Binding Remaining}"/></Grid.ColumnDefinitions>
+                            <Border Background="{Binding Color}" Opacity="0.30" CornerRadius="5"/>
                           </Grid>
-                          <Border Width="1" Height="13" HorizontalAlignment="Center" Background="{StaticResource Ink3}"/>
+                          <TextBlock Text="{Binding Rate}" FontSize="14" FontWeight="SemiBold" Style="{StaticResource Number}"
+                                     Foreground="{StaticResource Ink}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                       </DockPanel>
                     </Border>

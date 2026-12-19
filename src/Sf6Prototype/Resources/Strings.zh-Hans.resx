@@ -1449,6 +1449,13 @@
   <data name="StatsRetry" xml:space="preserve"><value>重试</value></data>
   <data name="StatsGames" xml:space="preserve"><value>对战场次</value></data>
   <data name="StatsRate" xml:space="preserve"><value>胜率</value></data>
+  <data name="StatsOfficialRate" xml:space="preserve"><value>同段位胜率</value></data>
+  <data name="StatsDifference" xml:space="preserve"><value>差值</value></data>
+  <data name="StatsDifferenceHint" xml:space="preserve"><value>个人胜率减去同段位胜率，单位为百分点。</value></data>
+  <data name="StatsOfficialHint" xml:space="preserve"><value>该角色当前大段位下，对阵各角色的月度排位赛胜率，合并经典和现代操作。</value></data>
+  <data name="StatsOfficialScope" xml:space="preserve"><value>请选择当前赛季有段位的单个角色，模式选全模式或排位赛。</value></data>
+  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>官网数据暂不可用</value></data>
+  <data name="StatsSmallSample" xml:space="preserve"><value>* 对战场次较少，仅供参考。</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>使用角色数</value></data>
   <data name="StatsVs" xml:space="preserve"><value>{0} 的对局</value></data>
   <data name="StatsNoRivals" xml:space="preserve"><value>暂无符合条件的对手</value></data>
