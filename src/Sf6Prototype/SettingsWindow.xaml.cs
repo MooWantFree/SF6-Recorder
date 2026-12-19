@@ -24,12 +24,10 @@ public partial class SettingsWindow : ChromeWindow
     private bool _waitingToClose;
     internal static UpdateRelease? AvailableUpdate { get; set; }
     private bool _checkingUpdates;
-    internal bool UpdateInProgress => _checkingUpdates || _updateCancellation != null;
+    internal bool UpdateInProgress => _checkingUpdates;
     internal event Action? UpdateRequested;
     internal event Action<UpdateReminder>? UpdateReminderChanged;
-    private CancellationTokenSource? _updateCancellation;
-    private Task _updateDownload=Task.CompletedTask;
-    public Func<UpdateRelease,Task>? ApplyUpdate {get;set;}
+    private AppUpdateSession? _appUpdate;
     public Action<string>? ChangeLanguage {get;set;}
     public event Action? OverlayPreviewChanged;
     private readonly DispatcherTimer _gameStatusTimer=new() {Interval=TimeSpan.FromSeconds(2)};
@@ -37,7 +35,7 @@ public partial class SettingsWindow : ChromeWindow
     public event Action? DatabaseImported;
     public Task PendingTransfer=>WaitForTransfersAsync();
     private async Task WaitForTransfersAsync()
-    { try {await Task.WhenAll(_transfer,_updateDownload);} catch { /* Individual operations report their own errors. */ } }
+    { try {await _transfer;} catch { /* Individual operations report their own errors. */ } }
     public void CancelTransfer()=>_closing.Cancel();
     public ConnectionSettings? Result { get; private set; }
     public SettingsWindow(Window owner, ConnectionSettings current)
@@ -163,6 +161,23 @@ public partial class SettingsWindow : ChromeWindow
         catch(Exception ex) when(ex is Win32Exception or IOException or UnauthorizedAccessException)
         {ShowError(Strings.OpenLogFolderFailed);}
     }
+    internal void ConnectUpdates(AppUpdateSession session)
+    {
+        _appUpdate = session;
+        session.Changed += UpdateDownloadStatus;
+        Closed += (_, _) => session.Changed -= UpdateDownloadStatus;
+        UpdateDownloadStatus();
+    }
+    private void UpdateDownloadStatus()
+    {
+        if (_appUpdate == null || _closing.IsCancellationRequested) return;
+        AvailableUpdateNotice.UpdateStatus(_appUpdate);
+        if (!_checkingUpdates && _transfer.IsCompleted)
+            CheckUpdatesButton.IsEnabled = !_appUpdate.Requested;
+        var ready = _appUpdate.Ready;
+        InstallUpdateButton.SetResourceReference(ContentControl.ContentProperty, ready ? "I18n.RestartUpdate" : "I18n.InstallUpdate");
+        InstallUpdateButton.SetResourceReference(ToolTipProperty, ready ? "I18n.UpdateReady" : "I18n.InstallUpdateHelp");
+    }
     internal void UpdateReleaseButton()
     {
         CheckUpdatesButton.SetResourceReference(ContentControl.ContentProperty,
@@ -181,7 +196,7 @@ public partial class SettingsWindow : ChromeWindow
     private void ShowUpdatePrompt(UpdateRelease release)
     {
         UpdateToast.Dismiss();
-        AvailableUpdateNotice.Show(release, () => _ = InstallAvailableUpdateAsync(), reminder =>
+        AvailableUpdateNotice.Show(release, InstallAvailableUpdate, reminder =>
         {
             UpdateReminderChanged?.Invoke(reminder);
             _current = _current with { UpdateReminder = reminder };
@@ -193,9 +208,9 @@ public partial class SettingsWindow : ChromeWindow
         ConnectionSettings settings;
         try { settings = Draft(includeIntervals:false); ValidateUpdateSources(settings); }
         catch (ArgumentException ex) { UpdateToast.Show(ex.Message,true); return; }
-        await CheckForUpdatesAsync(() => GitHubUpdates.CheckAsync(settings,_closing.Token));
+        await CheckForUpdatesAsync(() => GitHubUpdates.CheckAsync(settings,_closing.Token), settings);
     }
-    private async Task CheckForUpdatesAsync(Func<Task<UpdateCheckResult>> check)
+    private async Task CheckForUpdatesAsync(Func<Task<UpdateCheckResult>> check, ConnectionSettings settings)
     {
         _checkingUpdates = true;
         UpdateRequested?.Invoke();
@@ -213,6 +228,7 @@ public partial class SettingsWindow : ChromeWindow
             {
                 AvailableUpdate = release;
                 ShowUpdatePrompt(release);
+                _appUpdate?.Start(release, settings, requested: false);
             }
             else
             {
@@ -235,51 +251,15 @@ public partial class SettingsWindow : ChromeWindow
             { CheckUpdatesButton.IsEnabled = InstallUpdateButton.IsEnabled = ImportButton.IsEnabled = BackupButton.IsEnabled = true; UpdateReleaseButton(); }
         }
     }
-    private async void InstallUpdate_Click(object sender,RoutedEventArgs e)
+    private void InstallUpdate_Click(object sender,RoutedEventArgs e) => InstallAvailableUpdate();
+    private void InstallAvailableUpdate()
     {
-        if(_updateCancellation != null) {_updateCancellation.Cancel();return;}
-        await InstallAvailableUpdateAsync();
-    }
-    internal async Task InstallAvailableUpdateAsync()
-    {
-        if(AvailableUpdate is not { } release || ApplyUpdate == null || !InstallUpdateButton.IsEnabled || _updateCancellation != null) return;
-        UpdateRequested?.Invoke();
-        AvailableUpdateNotice.Dismiss();
-        ShowCategory(AboutPage);
+        if (AvailableUpdate is not { } release || _appUpdate == null || !InstallUpdateButton.IsEnabled) return;
         ConnectionSettings settings;
-        try {settings=Draft(includeIntervals:false); ValidateUpdateSources(settings);}
-        catch(ArgumentException ex) {UpdateToast.Show(ex.Message,true);return;}
-        using var cancellation=CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
-        _updateCancellation=cancellation;
-        ImportButton.IsEnabled=BackupButton.IsEnabled=SaveButton.IsEnabled=false;
-        CheckUpdatesButton.IsEnabled=false;
-        InstallUpdateButton.SetResourceReference(ContentControl.ContentProperty,"I18n.Cancel");
-        UpdateToast.BeginProgress(Localization.Format(Strings.DownloadingUpdate,0));
-        try
-        {
-            var progress=new Progress<int>(value=>
-            {if(!cancellation.IsCancellationRequested) UpdateToast.UpdateProgress(Localization.Format(Strings.DownloadingUpdate,value));});
-            _updateDownload=GitHubUpdates.DownloadAsync(release,settings,progress,cancellation.Token);
-            await _updateDownload;
-            cancellation.Token.ThrowIfCancellationRequested();
-            InstallUpdateButton.IsEnabled=false;
-            UpdateToast.UpdateProgress(Strings.ApplyingUpdate);
-            await ApplyUpdate(release);
-        }
-        catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
-        {if(!_closing.IsCancellationRequested) UpdateToast.CompleteProgress(Strings.UpdateCancelled);}
-        catch(Exception)
-        {if(!_closing.IsCancellationRequested) UpdateToast.CompleteProgress(Strings.UpdateInstallFailed,true,Strings.ViewUpdate,()=>OpenWebPage(release.Page));}
-        finally
-        {
-            _updateCancellation=null;
-            if(!_closing.IsCancellationRequested)
-            {
-                CheckUpdatesButton.IsEnabled=InstallUpdateButton.IsEnabled=true;
-                ImportButton.IsEnabled=BackupButton.IsEnabled=SaveButton.IsEnabled=true;
-                InstallUpdateButton.SetResourceReference(ContentControl.ContentProperty,"I18n.InstallUpdate");
-            }
-        }
+        try { settings = Draft(includeIntervals:false); ValidateUpdateSources(settings); }
+        catch (ArgumentException ex) { UpdateToast.Show(ex.Message,true); return; }
+        UpdateToast.Dismiss();
+        _appUpdate.Start(release, settings, requested: true);
     }
     private void GitHub_Click(object sender,RoutedEventArgs e) => OpenWebPage(new Uri(GitHubUpdates.RepositoryUrl));
     private void OpenWebPage(Uri page) => App.OpenWebPage(page, UpdateToast);
@@ -354,7 +334,10 @@ public partial class SettingsWindow : ChromeWindow
     }
     private void ShowError(string? message) { ErrorText.Text = message ?? ""; ErrorText.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible; }
     private void SetTransferBusy(bool busy)
-    { BackupButton.IsEnabled=ImportButton.IsEnabled=SaveButton.IsEnabled=InstallUpdateButton.IsEnabled=CheckUpdatesButton.IsEnabled=!busy; }
+    {
+        BackupButton.IsEnabled=ImportButton.IsEnabled=SaveButton.IsEnabled=InstallUpdateButton.IsEnabled=!busy;
+        CheckUpdatesButton.IsEnabled = !busy && _appUpdate?.Requested != true;
+    }
     private async void ClearPasswords_Click(object sender, RoutedEventArgs e)
     {
         if (App.Capture || !_transfer.IsCompleted || UpdateInProgress) return;
@@ -425,7 +408,7 @@ public partial class SettingsWindow : ChromeWindow
     }
     protected override void OnClosing(CancelEventArgs e)
     {
-        if(!_transfer.IsCompleted || !_updateDownload.IsCompleted)
+        if(!_transfer.IsCompleted)
         {
             e.Cancel=true; _closing.Cancel();
             if(!_waitingToClose) { _waitingToClose=true; _=CloseAfterTransferAsync(); }

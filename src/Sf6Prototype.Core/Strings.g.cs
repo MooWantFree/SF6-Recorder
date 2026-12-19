@@ -422,6 +422,7 @@ public static class Strings
     public static string RequestTimedOut => Localization.Get(nameof(RequestTimedOut));
     public static string ResetUpdateMirrors => Localization.Get(nameof(ResetUpdateMirrors));
     public static string ResponseRetrying => Localization.Get(nameof(ResponseRetrying));
+    public static string RestartUpdate => Localization.Get(nameof(RestartUpdate));
     public static string Restore => Localization.Get(nameof(Restore));
     public static string Result => Localization.Get(nameof(Result));
     public static string RoundChip => Localization.Get(nameof(RoundChip));
@@ -641,6 +642,7 @@ public static class Strings
     public static string UpdateMirrorsLabel => Localization.Get(nameof(UpdateMirrorsLabel));
     public static string UpdateMirrorsOnly => Localization.Get(nameof(UpdateMirrorsOnly));
     public static string UpdatePortableRequired => Localization.Get(nameof(UpdatePortableRequired));
+    public static string UpdateReady => Localization.Get(nameof(UpdateReady));
     public static string UpdateReminderSaveFailed => Localization.Get(nameof(UpdateReminderSaveFailed));
     public static string UpdateSourceHelp => Localization.Get(nameof(UpdateSourceHelp));
     public static string UpdateSourceLabel => Localization.Get(nameof(UpdateSourceLabel));

@@ -1349,8 +1349,10 @@ Local match records and saved passwords will be kept. To clear passwords, go to 
   <data name="UpdateCheckRateLimited" xml:space="preserve"><value>GitHub request limit reached. Try again later.</value></data>
   <data name="UpdateCheckFailed" xml:space="preserve"><value>Could not check for updates. Try again later.</value></data>
   <data name="OpenWebPageFailed" xml:space="preserve"><value>Unable to open the webpage.</value></data>
-  <data name="InstallUpdate" xml:space="preserve"><value>Update now</value></data>
-  <data name="InstallUpdateHelp" xml:space="preserve"><value>The app will restart after the download.</value></data>
+  <data name="InstallUpdate" xml:space="preserve"><value>Update</value></data>
+  <data name="InstallUpdateHelp" xml:space="preserve"><value>Downloads in the background. Restart when you’re ready.</value></data>
+  <data name="UpdateReady" xml:space="preserve"><value>Update ready to install</value></data>
+  <data name="RestartUpdate" xml:space="preserve"><value>Restart and update</value></data>
   <data name="DownloadingUpdate" xml:space="preserve"><value>Downloading update… {0}%</value></data>
   <data name="ApplyingUpdate" xml:space="preserve"><value>Restarting to update…</value></data>
   <data name="UpdateCancelled" xml:space="preserve"><value>Update cancelled.</value></data>

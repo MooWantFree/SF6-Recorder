@@ -40,6 +40,7 @@ public partial class MainWindow : ChromeWindow
     private SyncResult? _lastSync;
     private bool _savingSettings;
     private CancellationTokenSource? _automaticUpdateCheck;
+    private readonly AppUpdateSession _appUpdate;
     private readonly DispatcherTimer _updateReminderTimer = new();
     private readonly DispatcherTimer _refreshReminderTimer = new() {Interval=TimeSpan.FromSeconds(30)};
     private readonly DispatcherTimer _autoRefreshTimer = new();
@@ -58,6 +59,14 @@ public partial class MainWindow : ChromeWindow
     public MainWindow()
     {
         InitializeComponent();
+        _appUpdate = new() { Apply = ApplyAppUpdateAsync };
+        _appUpdate.Changed += () => StartupUpdateNotice.UpdateStatus(_appUpdate);
+        _appUpdate.Stopped += (release, failed) =>
+        {
+            var toast = OwnedWindows.OfType<SettingsWindow>().FirstOrDefault()?.UpdateToast ?? Toast;
+            if (failed) toast.Show(Strings.UpdateInstallFailed, true, Strings.ViewUpdate, () => App.OpenWebPage(release.Page, toast));
+            else toast.Show(Strings.UpdateCancelled);
+        };
         TitleBar.SizeChanged += (_, _) => UpdateAccountLayout();
         InitializeWindowChrome(WindowSurface,TitleBar,MaximizeButton);
         InitializeRefreshProgress();
@@ -410,22 +419,25 @@ public partial class MainWindow : ChromeWindow
         var settings = _settings with { UpdateReminder = reminder };
         settings.Save(App.DataDirectory);
         _settings = settings;
+        _ = _appUpdate.Stop();
+        StartupUpdateNotice.Dismiss();
         ConfigureUpdateReminder();
     }
     private async Task CheckForAutomaticUpdateAsync(Func<ConnectionSettings, CancellationToken, Task<UpdateCheckResult>> check)
     {
         if (App.Capture || !_settings.CheckForUpdatesOnStartup || _exitRequested || App.IsShuttingDown || _automaticUpdateCheck != null) return;
-        if (OwnedWindows.OfType<SettingsWindow>().Any(w => w.UpdateInProgress)) return;
+        if (_appUpdate.Requested || OwnedWindows.OfType<SettingsWindow>().Any(w => w.UpdateInProgress)) return;
         using var cancellation = new CancellationTokenSource();
         _automaticUpdateCheck = cancellation;
         var token = cancellation.Token;
         try
         {
             var result = await check(_settings, token);
-            if (token.IsCancellationRequested || App.IsShuttingDown) return;
+            if (token.IsCancellationRequested || App.IsShuttingDown || _appUpdate.Requested) return;
             var dialog = OwnedWindows.OfType<SettingsWindow>().FirstOrDefault();
             if (result is not { Status: UpdateStatus.Available, Release: { } release })
             {
+                _ = _appUpdate.Stop();
                 SettingsWindow.AvailableUpdate = null;
                 dialog?.UpdateReleaseButton();
                 StartupUpdateNotice.Dismiss();
@@ -434,11 +446,13 @@ public partial class MainWindow : ChromeWindow
             SettingsWindow.AvailableUpdate = release;
             if (!_settings.UpdateReminder.ShouldPrompt(release.Version, DateTimeOffset.UtcNow))
             {
+                _ = _appUpdate.Stop();
                 dialog?.UpdateReleaseButton();
                 return;
             }
             if (dialog?.OfferStartupUpdate(release) != true)
-                StartupUpdateNotice.Show(release, () => OpenSettings(installUpdate: true), SaveUpdateReminder);
+                StartupUpdateNotice.Show(release, () => _appUpdate.Start(release, _settings, requested: true), SaveUpdateReminder);
+            _appUpdate.Start(release, _settings, requested: false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { Diagnostics.Write("updates", "automatic_check_failed", error); }
@@ -447,9 +461,11 @@ public partial class MainWindow : ChromeWindow
     private void CancelAutomaticUpdateCheck()
     {
         _automaticUpdateCheck?.Cancel();
+        if (_appUpdate.Requested) return;
+        _ = _appUpdate.Stop();
         StartupUpdateNotice.Dismiss();
     }
-    private async void OpenSettings(bool installUpdate = false, bool overlayPage = false)
+    private async void OpenSettings(bool overlayPage = false)
     {
         if (!_ready || _exitRequested || _savingSettings) return;
         if(OwnedWindows.OfType<SettingsWindow>().FirstOrDefault() is { } existing)
@@ -458,7 +474,6 @@ public partial class MainWindow : ChromeWindow
             if (overlayPage && !existing.IsVisible) existing.Show();
             existing.Activate();
             if (overlayPage) _streamWindow?.PlaceBehindSettings(existing);
-            if (installUpdate) await existing.InstallAvailableUpdateAsync();
             return;
         }
         var dialog = CreateSettingsWindow();
@@ -486,12 +501,6 @@ public partial class MainWindow : ChromeWindow
             if (!IsVisible || WindowState == WindowState.Minimized)
                 dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             dialog.ContentRendered += (_,_) => _streamWindow?.PlaceBehindSettings(dialog);
-        }
-        if (installUpdate) dialog.Loaded += InstallWhenLoaded;
-        async void InstallWhenLoaded(object sender, RoutedEventArgs e)
-        {
-            dialog.Loaded -= InstallWhenLoaded;
-            await dialog.InstallAvailableUpdateAsync();
         }
         bool? saved;
         _overlayEditor = dialog;
@@ -567,7 +576,8 @@ public partial class MainWindow : ChromeWindow
 
     private SettingsWindow CreateSettingsWindow()
     {
-        var dialog=new SettingsWindow(this,_settings) {BeforeImport=()=>CancelDownloadsAsync(),ApplyUpdate=ApplyAppUpdateAsync,ChangeLanguage=ChangeLanguage};
+        var dialog=new SettingsWindow(this,_settings) {BeforeImport=()=>CancelDownloadsAsync(),ChangeLanguage=ChangeLanguage};
+        dialog.ConnectUpdates(_appUpdate);
         dialog.UpdateRequested += CancelAutomaticUpdateCheck;
         dialog.UpdateReminderChanged += SaveUpdateReminder;
         dialog.DatabaseImported+=()=>
@@ -1111,6 +1121,7 @@ public partial class MainWindow : ChromeWindow
         if(_exitRequested) return;
         _exitRequested=true;_closeRequested=true;
         CancelAutomaticUpdateCheck();_updateReminderTimer.Stop();
+        var pendingUpdate = beforeExit == null ? _appUpdate.Stop() : Task.CompletedTask;
         _autoRefreshTimer.Stop();_refreshReminderTimer.Stop();
         await StopMatchEndDetectionAsync();
         AccountPopup.IsOpen=false;ClosePlayerSearch();
@@ -1118,7 +1129,7 @@ public partial class MainWindow : ChromeWindow
         foreach(var dialog in settings)
             if(beforeExit==null || !dialog.PendingTransfer.IsCompleted) dialog.CancelTransfer();
         await CancelDownloadsAsync();
-        await Task.WhenAll(settings.Select(w=>w.PendingTransfer));
+        await Task.WhenAll(settings.Select(w=>w.PendingTransfer).Append(pendingUpdate));
         CloseOpponents();
         try {beforeExit?.Invoke();}
         catch

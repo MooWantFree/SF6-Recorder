@@ -25,7 +25,7 @@ internal static class UpdateUiChecks
         var message = (TextBlock)toast.FindName("MessageText");
         var notice = (UpdateNotice)window.FindName("AvailableUpdateNotice");
         var installButton = (Button)window.FindName("InstallUpdateButton");
-        Task Start(Func<Task<UpdateCheckResult>> request) => (Task)method.Invoke(window, [request])!;
+        Task Start(Func<Task<UpdateCheckResult>> request) => (Task)method.Invoke(window, [request, new ConnectionSettings()])!;
         try
         {
             available.SetValue(null, null); refreshButton.Invoke(window, null);
@@ -125,21 +125,18 @@ internal static class UpdateUiChecks
             closingTask.GetAwaiter().GetResult();
             Check(available.GetValue(null) == null && notice.Visibility == Visibility.Collapsed && toast.Visibility == Visibility.Collapsed,
                 "A late response after closing settings leaves both notifications and update state alone");
-            var downloading=new SettingsWindow(null!,new());
-            var download=new TaskCompletionSource();
-            typeof(SettingsWindow).GetField("_updateDownload",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(downloading,download.Task);
-            downloading.Close();
-            var closing=(CancellationTokenSource)typeof(SettingsWindow).GetField("_closing",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(downloading)!;
-            Check(closing.IsCancellationRequested && !downloading.PendingTransfer.IsCompleted,
-                "Closing settings cancels and waits for an in-flight package download");
-            download.SetCanceled();downloading.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
-            Check(downloading.PendingTransfer.IsCompleted,"Cancelled update downloads drain without blocking application exit");
             var dataDirectory = typeof(App).GetProperty(nameof(App.DataDirectory))!;
             var originalDirectory = dataDirectory.GetValue(null);
             var testDirectory = Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory, ".local", "checks", Guid.NewGuid().ToString("N")));
             dataDirectory.SetValue(null, testDirectory.FullName);
+            var previousContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(window.Dispatcher));
             try { CheckStartupUpdates(release, captureDirectory, Check); }
-            finally { dataDirectory.SetValue(null, originalDirectory); }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(previousContext);
+                dataDirectory.SetValue(null, originalDirectory);
+            }
         }
         finally { available.SetValue(null, original); toast.Dismiss(); window.Close(); LocalizationWpf.Apply("zh-Hans"); }
         return count;
@@ -191,6 +188,22 @@ internal static class UpdateUiChecks
             (Task)method.Invoke(main, [request])!;
 
         var settings = new ConnectionSettings { UseProxy = true };
+        var session = typeof(MainWindow).GetField("_appUpdate", instance)!.GetValue(main)!;
+        var download = new TaskCompletionSource();
+        CancellationToken downloadToken = default;
+        IProgress<int>? progress = null;
+        var downloads = 0;
+        Task Download(UpdateRelease target, ConnectionSettings actual, IProgress<int> reporter, CancellationToken token)
+        {
+            downloads++;
+            downloadToken = token;
+            progress = reporter;
+            return download.Task.WaitAsync(token);
+        }
+        session.GetType().GetProperty("Download", instance)!.SetValue(session,
+            (Func<UpdateRelease,ConnectionSettings,IProgress<int>,CancellationToken,Task>)Download);
+        void Pump() => main.Dispatcher.Invoke(() => {}, DispatcherPriority.ContextIdle);
+        void Click(Button button) { button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump(); }
         settingsField.SetValue(main, settings with { CheckForUpdatesOnStartup = false });
         var requests = 0;
         Task<UpdateCheckResult> Available(ConnectionSettings actual, CancellationToken token)
@@ -210,6 +223,9 @@ internal static class UpdateUiChecks
         Start((_, _) => Task.FromException<UpdateCheckResult>(new HttpRequestException("offline"))).GetAwaiter().GetResult();
         check(notice.Visibility == Visibility.Collapsed, "An offline update check leaves startup usable and quiet");
         Start(Available).GetAwaiter().GetResult();
+        check(downloads == 1 && progress != null, "An offered release starts one silent download before clicking Update");
+        progress!.Report(37);
+        Pump();
         check(requests == 1 && notice.Visibility == Visibility.Visible && message.Text == release.AvailableMessage &&
             update.Content?.ToString() == Strings.InstallUpdate && later.Visibility == Visibility.Visible &&
             later.Content?.ToString() == Strings.UpdateLater && ignore.Content?.ToString() == Strings.IgnoreUpdate &&
@@ -237,17 +253,21 @@ internal static class UpdateUiChecks
         reopened.Close();
         Start(Available).GetAwaiter().GetResult();
         ignore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump();
+        check(downloadToken.IsCancellationRequested, "Skipping a version cancels its silent download");
         var saved = ConnectionSettings.Load(App.DataDirectory);
         check(notice.Visibility == Visibility.Collapsed && saved.UpdateReminder.IgnoredVersion == release.Version.ToString(3),
             "Clicking Skip persists the offered version immediately");
         settingsField.SetValue(main,saved);
         Start(Available).GetAwaiter().GetResult();
-        check(notice.Visibility == Visibility.Collapsed, "Automatic checks respect the skipped version");
+        check(notice.Visibility == Visibility.Collapsed && downloads == 1, "Automatic checks do not prefetch a skipped version");
         var newer = release with { Version = new Version(100,0,0) };
         Start((_,_)=>Task.FromResult(new UpdateCheckResult(UpdateStatus.Available,newer))).GetAwaiter().GetResult();
         check(notice.Visibility == Visibility.Visible && message.Text == newer.AvailableMessage,"A newer release is still offered");
         var before = DateTimeOffset.UtcNow;
         later.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump();
+        check(downloadToken.IsCancellationRequested, "Snoozing stops prefetching");
         saved = ConnectionSettings.Load(App.DataDirectory);
         var timer = (DispatcherTimer)typeof(MainWindow).GetField("_updateReminderTimer",instance)!.GetValue(main)!;
         check(notice.Visibility == Visibility.Collapsed && saved.UpdateReminder.RemindAfterUtc >= before.AddDays(5) &&
@@ -265,29 +285,74 @@ internal static class UpdateUiChecks
         Tick();
         check(requests==callsBeforeDue+1 && !timer.IsEnabled && notice.Visibility==Visibility.Visible,
             "An open app rechecks the current release when the five-day reminder is due");
-        close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump();
+        var countBeforeClick = downloads;
+        progress!.Report(42);
+        Pump();
+        Click(update);
+        var tabs = (ListBox)main.FindName("PageTabs");
+        check(main.OwnedWindows.Count == 0 && main.IsEnabled && downloads == countBeforeClick &&
+            message.Text == Sf6Prototype.Localization.Format(Strings.DownloadingUpdate,42) && update.Content?.ToString() == Strings.Cancel,
+            "Clicking Update reveals the existing download in place without a modal settings window or a duplicate request");
+        tabs.SelectedIndex = 1;
+        check(((FrameworkElement)main.FindName("Scores")).Visibility == Visibility.Visible && !downloadToken.IsCancellationRequested,
+            "Players can change tabs while downloading");
+        tabs.SelectedIndex = 0;
+        Click(update);
+        check(downloadToken.IsCancellationRequested && notice.Visibility == Visibility.Collapsed, "Cancelling a visible download clears progress");
         var dialog = new SettingsWindow(null!, saved);
+        typeof(SettingsWindow).GetMethod("ConnectUpdates",instance)!.Invoke(dialog,[session]);
         var manual=typeof(SettingsWindow).GetMethod("CheckForUpdatesAsync",instance)!;
         Func<Task<UpdateCheckResult>> available=()=>Task.FromResult(new UpdateCheckResult(UpdateStatus.Available,release));
-        ((Task)manual.Invoke(dialog,[available])!).GetAwaiter().GetResult();
+        ((Task)manual.Invoke(dialog,[available,saved])!).GetAwaiter().GetResult();
         var dialogNotice = (UpdateNotice)dialog.FindName("AvailableUpdateNotice");
         check(dialogNotice.Visibility==Visibility.Visible,"A manual check still offers a snoozed update");
         settingsField.SetValue(main,settings);
         typeof(MainWindow).GetMethod("ConfigureUpdateReminder",instance)!.Invoke(main,null);
         check(!timer.IsEnabled,"Removing a reminder stops its timer");
         dialog.ShowCategory((FrameworkElement)dialog.FindName("GeneralPage"));
-        var applied = false;
-        dialog.ApplyUpdate = _ => { applied = true; return Task.CompletedTask; };
+        var applied = 0;
+        session.GetType().GetProperty("Apply", instance)!.SetValue(session,
+            (Func<UpdateRelease,Task>)(_ => { applied++; return Task.CompletedTask; }));
         typeof(SettingsWindow).GetMethod("OfferStartupUpdate", instance)!.Invoke(dialog, [release]);
-        var dialogToast = (StatusToast)dialog.FindName("UpdateToast");
         check(dialogNotice.Visibility == Visibility.Visible && ((FrameworkElement)dialog.FindName("GeneralPage")).Visibility == Visibility.Visible,
             "A startup response received in settings offers the update without navigating away");
-        ((Button)dialogNotice.FindName("InstallPromptButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        dialog.Dispatcher.Invoke(() => {}, DispatcherPriority.ContextIdle);
-        check(!applied && ((FrameworkElement)dialog.FindName("AboutPage")).Visibility == Visibility.Visible &&
-            ((TextBlock)dialogToast.FindName("MessageText")).Text == Strings.UpdateInstallFailed,
-            "Update now starts the installer directly and the invalid test package is rejected before any download");
+        Click((Button)dialogNotice.FindName("InstallPromptButton"));
+        check(((FrameworkElement)dialog.FindName("GeneralPage")).Visibility == Visibility.Visible &&
+            ((Button)dialog.FindName("SaveButton")).IsEnabled && notice.Visibility == Visibility.Visible,
+            "Showing progress does not navigate settings or prevent saving");
         dialog.Close();
+        check(!downloadToken.IsCancellationRequested && dialog.PendingTransfer.IsCompleted, "Closing settings leaves the download running");
+        download.SetResult();
+        Pump();
+        check(applied == 0 && message.Text == Strings.UpdateReady && update.Content?.ToString() == Strings.RestartUpdate,
+            "Finishing a download waits for an explicit restart");
+        Click(close);
+        var readySettings = new SettingsWindow(null!, saved);
+        typeof(SettingsWindow).GetMethod("ConnectUpdates", instance)!.Invoke(readySettings, [session]);
+        var restart = (Button)readySettings.FindName("InstallUpdateButton");
+        check(notice.Visibility == Visibility.Collapsed && restart.Content?.ToString() == Strings.RestartUpdate,
+            "Dismissing a ready download keeps Restart and update available in settings");
+        Click(restart);
+        readySettings.Close();
+        check(applied == 1, "Restart and update applies the verified download once");
+        ((Task)session.GetType().GetMethod("Stop",instance)!.Invoke(session,[false])!).GetAwaiter().GetResult();
+        Start(Available).GetAwaiter().GetResult();
+        check(applied == 1 && message.Text == release.AvailableMessage && update.Content?.ToString() == Strings.RestartUpdate,
+            "A completed silent download changes the offer to an explicit restart without interrupting play");
+        Click(update);
+        check(applied == 2, "An already downloaded release needs only the explicit restart click");
+        ((Task)session.GetType().GetMethod("Stop",instance)!.Invoke(session,[false])!).GetAwaiter().GetResult();
+        download = new TaskCompletionSource();
+        download.SetException(new InvalidDataException("invalid test package"));
+        Start(Available).GetAwaiter().GetResult();
+        check(notice.Visibility == Visibility.Visible && update.Content?.ToString() == Strings.InstallUpdate,
+            "Failed prefetch keeps the offer available for a retry");
+        var failedCount = downloads;
+        Click(update);
+        check(downloads == failedCount + 1 && applied == 2 &&
+            ((TextBlock)((StatusToast)main.FindName("Toast")).FindName("MessageText")).Text == Strings.UpdateInstallFailed,
+            "An explicit retry reports a failed package without applying it");
 
         var response = new TaskCompletionSource<UpdateCheckResult>();
         CancellationToken checkToken = default;
