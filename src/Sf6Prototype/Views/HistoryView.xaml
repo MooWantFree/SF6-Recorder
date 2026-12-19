@@ -15,11 +15,18 @@
         </Grid>
         <Grid Grid.Column="3" Margin="8,0,8,0" VerticalAlignment="Center">
           <Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <ContentControl Content="{Binding OpponentImage}" Style="{StaticResource Portrait}" Width="32" Height="32"/>
           <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-            <TextBlock Text="{Binding OpponentCharacter}" TextTrimming="CharacterEllipsis" ToolTip="{Binding OpponentCharacter}"/>
+            <TextBlock Text="{Binding OpponentCharacter}" TextTrimming="CharacterEllipsis" ToolTip="{Binding OpponentDetail}"/>
             <TextBlock Text="{Binding OpponentName}" Style="{StaticResource Caption}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding OpponentName}" Margin="0,2,0,0"/>
           </StackPanel>
+          <Grid Width="32" Height="32" ToolTip="{Binding OpponentDetail}">
+            <ContentControl Content="{Binding OpponentImage}" Style="{StaticResource Portrait}" Width="32" Height="32"/>
+            <Border Width="16" Height="16" CornerRadius="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-3"
+                    Background="{StaticResource Accent}" BorderBrush="{StaticResource Surface}" BorderThickness="1"
+                    Visibility="{Binding HasRandomPick,Converter={StaticResource VisibleWhenTrue}}" AutomationProperties.Name="{Binding OpponentDetail}">
+              <TextBlock Text="?" FontFamily="Segoe UI" FontSize="11" FontWeight="Bold" Foreground="{StaticResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+          </Grid>
         </Grid>
         <TextBlock Grid.Column="4" Text="{Binding Category}" FontSize="12" Foreground="{StaticResource Ink2}" Margin="4,0,4,0" VerticalAlignment="Center" Visibility="{Binding ShowModeColumn,RelativeSource={RelativeSource AncestorType=local:HistoryView},Converter={StaticResource VisibleWhenTrue}}"/>
         <StackPanel Grid.Column="5" Margin="8,0,8,0" VerticalAlignment="Center" ClipToBounds="True" ToolTip="{Binding RankScoreTip}" Visibility="{Binding ShowScoreColumns,RelativeSource={RelativeSource AncestorType=local:HistoryView},Converter={StaticResource VisibleWhenTrue}}">

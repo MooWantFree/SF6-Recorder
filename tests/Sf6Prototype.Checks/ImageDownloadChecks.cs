@@ -52,8 +52,9 @@ internal static class ImageDownloadChecks
         var releaseApi=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var api=RequestGate.Shared.RunAsync(()=>{apiEntered.SetResult();return releaseApi.Task;},CancellationToken.None);
         await apiEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        using var handler=new HeldImagesHandler();using var client=new ImageClient(handler,"Sf6Checks/1.0");using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var httpImages=Images("http",8).Select((i,n)=>i with {UrlPath=n==0
+        var archive=new CfnArchive(root);
+        using var handler=new HeldImagesHandler();using var client=new ImageClient(handler,"Sf6Checks/1.0",archive);using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var httpImages=Images("http",8).Select((i,n)=>i with {Destination=Path.Combine(root,n==0 ? "account_1234567890.jpg" : $"character_{n}.png"), UrlPath=n==0
             ? "/6/buckler/assets/images/material/icon/avatar.jpg"
             : "/6/buckler/assets/images/material/character/character_"+i.UrlPath+"_l.png"}).ToArray();
         var tasks=httpImages.Select(i=>client.DownloadAsync(i,timeout.Token)).ToArray();
@@ -62,6 +63,8 @@ internal static class ImageDownloadChecks
             Check(handler.Calls==8 && handler.Active==8 && !api.IsCompleted,"Avatar and character HTTP requests all start despite the occupied data gate");
             handler.Release.TrySetResult();await Task.WhenAll(tasks);
             Check(httpImages.All(i=>File.Exists(i.Destination)) && !Directory.EnumerateFiles(root,"*.tmp").Any(),"Concurrent HTTP saves leave complete files and no temporary files");
+            Check(archive.History("image","").Count()==7 && archive.History("image","1234567890").Single().Content.SequenceEqual(new byte[]{1,2,3}),
+                "Concurrent image downloads preserve portrait and avatar bytes under the correct owners");
         }
         finally {handler.Release.TrySetResult();releaseApi.TrySetResult(true);await Task.WhenAll(tasks);await api;}
 

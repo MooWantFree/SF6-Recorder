@@ -332,7 +332,8 @@ public partial class HistoryView : UserControl
                 summary += $" · {settled.Sum(r => r.Delta):+0;−0;0} {settled[0].RatingUnit}";
             if(!_groups.TryGetValue(day.Key,out var group)) _groups[day.Key]=group=new(date.ToString(date.Year == year ? Strings.DayGroupDate : Strings.DayGroupDateYear, culture));
             group.Summary=summary;
-            rows.AddRange(items.Select(r => new MatchListRow(r.Battle,r.OwnImage,r.OpponentImage,r.Point,r.SignedInId,r.SettledRank,r.Character,r.OpponentCharacter) {Group=group,Tags=r.Tags}));
+            foreach(var item in items) item.Group=group;
+            rows.AddRange(items);
         }
         return rows;
     }

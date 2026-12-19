@@ -112,8 +112,12 @@ public sealed class Archive(BattleStore store, ProfileCache profiles)
                 settledRank=new(b.CharacterId,b.Character,next.Lp,next.Mr,next.LeagueRank,next.MasterLeague,next.MasterRatingRanking);
             else if(point.Estimated) settledRank=Current?.Characters.FirstOrDefault(c=>c.CharacterId==b.CharacterId);
         }
-        return new(b,Image(b.CharacterId,b.Character),Image(b.OpponentCharacterId ?? -1,b.OpponentCharacter),point,SignedInId,settledRank,
-            profiles.Names.Display(b.CharacterId,b.Character),profiles.Names.Display(b.OpponentCharacterId,b.OpponentCharacter)) {Tags=Tags.GetValueOrDefault(b.ReplayId) ?? []};
+        var pick=b.OpponentPick;
+        var rivalId=pick?.Id ?? b.OpponentCharacterId;
+        var rivalName=pick?.Name ?? b.OpponentCharacter;
+        return new(b,Image(b.CharacterId,b.Character),Image(rivalId ?? -1,rivalName),point,SignedInId,settledRank,
+            profiles.Names.Display(b.CharacterId,b.Character),profiles.Names.Display(rivalId,rivalName),
+            pick==null ? null : profiles.Names.Display(RandomPick.SelectionId,b.OpponentCharacter)) {Tags=Tags.GetValueOrDefault(b.ReplayId) ?? []};
     }
 }
 
@@ -126,10 +130,14 @@ public sealed class DayGroup(string date) : INotifyPropertyChanged
 }
 
 public sealed class MatchListRow(Battle battle, ImageSource? ownImage, ImageSource? opponentImage, ScorePoint? point,
-    string? signedInId=null,CharacterRank? settledRank=null,string? characterName=null,string? opponentCharacterName=null) : INotifyPropertyChanged
+    string? signedInId=null,CharacterRank? settledRank=null,string? characterName=null,string? opponentCharacterName=null,
+    string? randomLabel=null) : INotifyPropertyChanged
 {
     public string Character { get; private set; }=characterName ?? battle.Character;
     public string OpponentCharacter { get; private set; }=opponentCharacterName ?? battle.OpponentCharacter;
+    public string? RandomLabel { get; private set; }=randomLabel;
+    public bool HasRandomPick => RandomLabel!=null;
+    public string OpponentDetail => HasRandomPick ? $"{RandomLabel} → {OpponentCharacter}" : OpponentCharacter;
     public Battle Battle { get; private set; } = battle;
     public ImageSource? OwnImage { get; private set; } = ownImage;
     public ImageSource? OpponentImage { get; private set; } = opponentImage;
@@ -143,10 +151,10 @@ public sealed class MatchListRow(Battle battle, ImageSource? ownImage, ImageSour
     public event PropertyChangedEventHandler? PropertyChanged;
     public void Update(MatchListRow row)
     {
-        if(Battle==row.Battle && Character==row.Character && OpponentCharacter==row.OpponentCharacter && ReferenceEquals(OwnImage,row.OwnImage) && ReferenceEquals(OpponentImage,row.OpponentImage) && Point==row.Point && SignedInId==row.SignedInId && SettledRank==row.SettledRank && Tags.SequenceEqual(row.Tags)) return;
+        if(Battle==row.Battle && Character==row.Character && OpponentCharacter==row.OpponentCharacter && RandomLabel==row.RandomLabel && ReferenceEquals(OwnImage,row.OwnImage) && ReferenceEquals(OpponentImage,row.OpponentImage) && Point==row.Point && SignedInId==row.SignedInId && SettledRank==row.SettledRank && Tags.SequenceEqual(row.Tags)) return;
         Battle=row.Battle; OwnImage=row.OwnImage; OpponentImage=row.OpponentImage; Point=row.Point;
         SignedInId=row.SignedInId; SettledRank=row.SettledRank;
-        Tags=row.Tags;
+        Tags=row.Tags;RandomLabel=row.RandomLabel;
         Character=row.Character;OpponentCharacter=row.OpponentCharacter;
         PropertyChanged?.Invoke(this,new(null));
     }
@@ -154,7 +162,7 @@ public sealed class MatchListRow(Battle battle, ImageSource? ownImage, ImageSour
     public PlayerIdentity OpponentPlayer => new(Battle.OpponentId, Battle.Opponent);
     public string PlayerName => Player.DisplayNameFor(SignedInId);
     public string OpponentName => OpponentPlayer.DisplayNameFor(SignedInId);
-    public DayGroup? Group { get; init; }
+    public DayGroup? Group { get; internal set; }
     public string Kind => Kinds.Of(Battle.Outcome);
     public string Result => Localization.Outcome(Battle.Outcome);
     public IReadOnlyList<RoundResult> Rounds=>RoundResult.From(Battle);
@@ -202,9 +210,9 @@ public sealed class MatchListRow(Battle battle, ImageSource? ownImage, ImageSour
         ChangeTip
     }.Where(s=>!string.IsNullOrEmpty(s)));
     public PlayerDetail OwnSide => new(Player,PlayerName,OwnImage,Character,RatingRank,OwnLp,OwnMr,ChangeLine,ChangeKind,OwnScoreTip);
-    public PlayerDetail OtherSide => new(OpponentPlayer,OpponentName,OpponentImage,OpponentCharacter,OtherRank,
+    public PlayerDetail OtherSide => new(OpponentPlayer,OpponentName,OpponentImage,OpponentDetail,OtherRank,
         ScoreDisplay.WithUnit(Battle.OpponentLp,"LP"),Battle.OpponentMr>0 ? $"{Battle.OpponentMr:N0} MR" : "","","flat",Strings.OfficialMatchScore);
-    public string AccessibleName => $"{Battle.Opponent}, {OpponentCharacter}, {Localization.Outcome(Battle.Outcome)} {Battle.Score}, {Battle.Time}";
+    public string AccessibleName => $"{Battle.Opponent}, {OpponentDetail}, {Localization.Outcome(Battle.Outcome)} {Battle.Score}, {Battle.Time}";
 }
 
 public sealed record PlayerDetail(PlayerIdentity Player,string Name,ImageSource? Image,string Character,CharacterRank Rank,
@@ -245,7 +253,9 @@ public sealed class HistoryMatchRow(Battle battle, bool isCurrent,CharacterNames
     public string SelectionStatus => IsCurrent ? Strings.CurrentMatch : "";
     public string Date => BattleDateDisplay.Timestamp(Battle.Time);
     public string Character {get;private set;} = names?.Display(battle.CharacterId,battle.Character) ?? battle.Character;
-    public string OpponentCharacter {get;private set;} = names?.Display(battle.OpponentCharacterId,battle.OpponentCharacter) ?? battle.OpponentCharacter;
+    public string OpponentCharacter {get;private set;} = battle.OpponentPick is { } pick
+        ? names?.Display(pick.Id,pick.Name) ?? pick.Name
+        : names?.Display(battle.OpponentCharacterId,battle.OpponentCharacter) ?? battle.OpponentCharacter;
     public string Score => Battle.Score;
     public string Kind => Kinds.Of(Battle.Outcome);
     public string Description => Localization.Format(Strings.MatchDescription, Battle.Time, Battle.Mode, Character, OpponentCharacter, Localization.Outcome(Battle.Outcome), Score);

@@ -50,13 +50,17 @@ public sealed partial class BattleStore
     {
         if(summariesOnly && _favoriteSummaries!=null && _favoriteRevision==ReadRevision) return _favoriteSummaries;
         using var db=Open();using var cmd=db.CreateCommand();
-        var payload=summariesOnly ? "json_remove(b.data_json,'$.RawJson')" : "b.data_json";
+        var payload=summariesOnly ? SummaryJson : "b.data_json";
         cmd.CommandText="SELECT b.owner_id,b.replay_id,"+payload+",c.name,c.color FROM battle_tags t JOIN battles b ON b.owner_id=t.owner_id AND b.replay_id=t.replay_id JOIN tags c ON c.name=t.tag_name ORDER BY b.played_at DESC,b.owner_id,b.replay_id,c.name";
         using var reader=cmd.ExecuteReader();var entries=new Dictionary<(string,string),(Battle Battle,List<MatchTag> Tags)>();
         while(reader.Read())
         {
             var key=(reader.GetString(0),reader.GetString(1));
-            if(!entries.TryGetValue(key,out var entry)) entries[key]=entry=(JsonSerializer.Deserialize<Battle>(reader.GetString(2))!,[]);
+            if(!entries.TryGetValue(key,out var entry))
+            {
+                var json=reader.GetString(2);
+                entries[key]=entry=(summariesOnly ? ReadSummary(json) : JsonSerializer.Deserialize<Battle>(json)!,[]);
+            }
             entry.Tags.Add(new(reader.GetString(3),reader.GetInt32(4)));
         }
         var result=entries.Values.Select(e=>new FavoriteRecord(e.Battle,e.Tags)).ToArray();

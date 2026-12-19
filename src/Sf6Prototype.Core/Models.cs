@@ -19,6 +19,24 @@ public record BattleCategory(string Key, string NameKey)
     public override string ToString() => Name;
 }
 
+public sealed record RandomPick(string PlayerId,int Id,string Name)
+{
+    public const int SelectionId=254;
+
+    internal static RandomPick? Read(JsonElement replay,string side)
+    {
+        if(!replay.TryGetProperty(side,out var info) || info.ValueKind!=JsonValueKind.Object ||
+            MatchParser.Int(info,"character_id")!=SelectionId ||
+            MatchParser.Int(info,"playing_character_id") is not int id || id<=0 || id>=PlayStats.All ||
+            !info.TryGetProperty("player",out var player) || player.ValueKind!=JsonValueKind.Object ||
+            !player.TryGetProperty("short_id",out var uid) || uid.ValueKind is not (JsonValueKind.Number or JsonValueKind.String))
+            return null;
+        var name=info.TryGetProperty("playing_character_name",out var text) && text.ValueKind==JsonValueKind.String ? text.ToString() : "";
+        if(uid.ValueKind==JsonValueKind.Number && !uid.TryGetDecimal(out _)) return null;
+        return new(MatchParser.Id(player,"short_id"),id,name);
+    }
+}
+
 public record Battle
 {
     public string OwnerId { get; init; } = "";
@@ -46,6 +64,21 @@ public record Battle
     public int[]? RoundResults { get; init; }
     public int[]? OpponentRoundResults { get; init; }
     public JsonElement? RawJson { get; init; }
+    // Keep picks keyed by the replay's original sides so a reversed favorite resolves the right player.
+    private (RandomPick? One,RandomPick? Two) SummaryPicks { get; init; }
+    private (RandomPick? One,RandomPick? Two) Picks => RawJson is {ValueKind:JsonValueKind.Object} raw
+        ? (RandomPick.Read(raw,"player1_info"),RandomPick.Read(raw,"player2_info")) : SummaryPicks;
+    internal Battle ToSummary() => RawJson==null ? this : this with {SummaryPicks=Picks,RawJson=null};
+    [System.Text.Json.Serialization.JsonIgnore]
+    public RandomPick? OpponentPick
+    {
+        get
+        {
+            if(OpponentCharacterId is not (null or RandomPick.SelectionId) || string.IsNullOrEmpty(OpponentId)) return null;
+            var (one,two)=Picks;
+            return one?.PlayerId==OpponentId ? one : two?.PlayerId==OpponentId ? two : null;
+        }
+    }
     public int? InputType { get; init; }
     public int? MasterLeague { get; init; }
     public int? Season { get; init; }

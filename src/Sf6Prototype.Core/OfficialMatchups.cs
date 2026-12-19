@@ -87,7 +87,7 @@ public sealed record OfficialMatchups(DateOnly Month, Dictionary<int, Dictionary
 
     public void Save(string directory) => AtomicFile.WriteText(CachePath(directory, Month), JsonSerializer.Serialize(this));
 
-    public static async Task<OfficialMatchups> FetchAsync(ConnectionSettings settings, DateOnly month, CancellationToken token)
+    public static async Task<OfficialMatchups> FetchAsync(ConnectionSettings settings, DateOnly month, string directory, CancellationToken token)
     {
         // Public data only. Never attach a player ID, account cookies or profile referrer.
         using var client = new HttpClient(settings.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 32 * 1024 * 1024 };
@@ -99,6 +99,7 @@ public sealed record OfficialMatchups(DateOnly Month, Dictionary<int, Dictionary
         using var response = await RequestGate.Shared.SendAsync(() => client.GetAsync(url, token), token);
         response.EnsureSuccessStatusCode();
         var json = await response.Content.ReadAsByteArrayAsync(token);
+        await new CfnArchive(directory).RecordAsync("official-matchups","",month.ToString("yyyyMM",CultureInfo.InvariantCulture),json);
         return await Task.Run(() => Parse(month, json), token);
     }
 }

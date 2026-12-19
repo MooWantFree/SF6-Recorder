@@ -167,7 +167,8 @@ public partial class MainWindow : ChromeWindow
         if (session != null) _settings = _settings with { PlayerId = session.AccountId };
         _navigation.SetHome(new(_settings.PlayerId, _profiles.Profile(_settings.PlayerId)?.Name ?? session?.AccountName ?? ""));
         RefreshAccountUi();
-        await _archive.PrepareAsync(_navigation.Current.Id,CancellationToken.None);
+        await Task.WhenAll(_archive.PrepareAsync(_navigation.Current.Id,CancellationToken.None),
+            Task.Run(new CfnArchive(App.DataDirectory).SeedExisting));
         if(_exitRequested || App.IsShuttingDown) return;
         _ready = true; ReloadLocal();
         if (_settings.OpenOverlayOnStartup) ShowStreamWindow(_archive.SignedInId, activate: false);
@@ -778,7 +779,7 @@ public partial class MainWindow : ChromeWindow
     private void StartImageDownloads(IReadOnlyList<ImageDownload> images)
     {
         if(App.Capture || _closeRequested || _exitRequested || images.Count==0 || _vault.Load() is not { } session) return;
-        _imageDownloads ??=new(new ImageClient(_settings,session),_=>
+        _imageDownloads ??=new(new ImageClient(_settings,session,App.DataDirectory),_=>
         {
             if(_closeRequested || _exitRequested) return;
             _imageRefreshTimer.Stop();_imageRefreshTimer.Start();

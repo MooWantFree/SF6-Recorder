@@ -39,7 +39,7 @@ public partial class MainWindow
             token.ThrowIfCancellationRequested();
             if (App.Capture || chart?.Month == month) return;
             if (chart != null) Stats.SetOfficial(chart, loading:true);
-            chart = await OfficialMatchups.FetchAsync(_settings, month, token);
+            chart = await OfficialMatchups.FetchAsync(_settings, month, App.DataDirectory, token);
             token.ThrowIfCancellationRequested();
             try { await Task.Run(() => chart.Save(App.DataDirectory), token); }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)

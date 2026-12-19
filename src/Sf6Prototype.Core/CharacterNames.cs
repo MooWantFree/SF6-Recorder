@@ -14,7 +14,7 @@ public sealed record CharacterNameCatalog(int Version,List<CharacterTranslation>
 public sealed record CharacterObservation(IReadOnlyList<int> Ids,IReadOnlyList<(int Id,string Name,string ToolName)>? Roster=null)
 {
     public static CharacterObservation Battles(IEnumerable<Battle> battles)=>new(battles
-        .SelectMany(b=>new[]{b.CharacterId,b.OpponentCharacterId ?? 0}).Where(id=>id>0).Distinct().ToArray());
+        .SelectMany(b=>new[]{b.CharacterId,b.OpponentCharacterId ?? 0,b.OpponentPick?.Id ?? 0}).Where(id=>id>0).Distinct().ToArray());
     public static CharacterObservation Profile(string json)
     {
         var roster=ProfileCache.ParseCharacters(json);

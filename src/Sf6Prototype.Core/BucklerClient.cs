@@ -34,6 +34,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
     private readonly HttpClient _http;
     private readonly CookieContainer _cookies;
     private readonly CookieVault _vault;
+    private readonly CfnArchive _archive;
     private readonly RequestGate _gate;
     private SavedSession _session;
     public int Requests { get; private set; }
@@ -48,6 +49,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         Func<CookieContainer, HttpMessageHandler> createHandler, RequestGate? gate = null)
     {
         _session = session; _vault = vault; _cookies = CookieVault.ToContainer(session);
+        _archive=new(vault.DataDirectory);
         _gate = gate ?? RequestGate.Shared;
         _http = new HttpClient(createHandler(_cookies)) { Timeout = TimeSpan.FromSeconds(25), DefaultRequestVersion = HttpVersion.Version20, DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(session.UserAgent);
@@ -86,6 +88,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         }
         EnsureSuccess(code);
         if (!body.TrimStart().StartsWith('{')) throw new LoginRequiredException(Strings.VerificationRequired);
+        await _archive.RecordAsync("battlelog",owner,$"{(category.Length==0 ? "all" : category)}/page-{page}",body);
         try
         {
             var parsed=MatchParser.Parse(body,owner,category);
@@ -103,6 +106,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         var (code, body) = await GetAsync(Url(), token);
         if (code == 404) { await RefreshBuildAsync(owner, token); (code, body) = await GetAsync(Url(), token); }
         EnsureSuccess(code);
+        await _archive.RecordAsync("play",owner,"zh-hans",body);
         if(CharacterObserver!=null) CharacterObserver(CharacterObservation.Profile(body));
         return body;
     }
@@ -114,6 +118,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         var payload = JsonSerializer.Serialize(new { targetShortId = long.Parse(id), targetSeasonId = act, targetModeId = (int)mode, lang = "zh-hans" });
         var (code, body) = await GetAsync("/6/buckler/api/profile/play/act/characterwinratebyrivalcharacter", token, payload);
         EnsureSuccess(code);
+        await _archive.RecordAsync("matchups",id,$"act-{act}/mode-{(int)mode}",body);
         token.ThrowIfCancellationRequested();
         if (!body.TrimStart().StartsWith('{')) throw new LoginRequiredException(Strings.VerificationRequired);
         return SeasonMatchups.Parse(body, id, act, DateTimeOffset.UtcNow) with { Mode = mode };
@@ -125,6 +130,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         var endpoint = peakMr ? "highest/master_rating_info" : "leagueinfo";
         var payload = JsonSerializer.Serialize(new { targetShortId=long.Parse(owner),targetSeasonId=season,locale="zh-hans",peak=query.HighestLp });
         var (code,body) = await GetAsync($"/6/buckler/api/profile/play/act/{endpoint}",token,payload); EnsureSuccess(code);
+        await _archive.RecordAsync("ranks",owner,query.HighestLp ? "highest-lp" : $"act-{season}/{(peakMr ? "peak-mr" : "lp")}",body);
         if(CharacterObserver!=null) CharacterObserver(CharacterObservation.Ranks(body));
         return body;
     }
@@ -135,11 +141,15 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         EnsureSuccess(code);
         var match=Regex.Match(html,"<script[^>]*id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>",RegexOptions.Singleline);
         if(!match.Success) throw new LoginRequiredException(Strings.PageNotVerified);
+        await _archive.RecordAsync("character-names",owner,language,match.Groups[1].Value);
         return match.Groups[1].Value;
     }
     public async Task<string> FetchCardAsync(string owner, CancellationToken token)
     {
-        var (code, body) = await GetAsync($"/6/buckler/api/zh-hans/card/{owner}", token); EnsureSuccess(code); return body;
+        var (code, body) = await GetAsync($"/6/buckler/api/zh-hans/card/{owner}", token);
+        EnsureSuccess(code);
+        await _archive.RecordAsync("card",owner,"zh-hans",body);
+        return body;
     }
     private async Task RefreshBuildAsync(string owner, CancellationToken token)
     {
@@ -147,6 +157,8 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
         var match = Regex.Match(html, "<script[^>]*id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>", RegexOptions.Singleline);
         if (!match.Success) throw new LoginRequiredException(Strings.PageNotVerified);
         using var data = JsonDocument.Parse(match.Groups[1].Value);
+        if(data.RootElement.TryGetProperty("props",out var props) && props.ValueKind==JsonValueKind.Object && props.TryGetProperty("pageProps",out _))
+            await _archive.RecordAsync("battlelog",owner,"initial",match.Groups[1].Value);
         Persist(_session with { BuildId = data.RootElement.GetProperty("buildId").GetString()! });
     }
     private async Task<(int Code, string Body)> GetAsync(string path, CancellationToken token, string? payload = null, bool persistCookies = true)

@@ -17,6 +17,7 @@ public record SavedSession(string AccountId, string AccountName, string UserAgen
 
 public sealed class CookieVault(string directory)
 {
+    internal string DataDirectory => directory;
     private readonly string _path = Path.Combine(directory, "session.dpapi");
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("SF6.LocalSession.v1");
     private static readonly object FileGate = new();

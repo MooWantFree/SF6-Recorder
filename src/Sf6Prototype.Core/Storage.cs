@@ -38,7 +38,9 @@ public sealed partial class BattleStore
                     UPDATE battles SET data_json=json_set(data_json,'$.RawJson',json($raw))
                     WHERE owner_id=$owner AND replay_id=$id AND COALESCE(json_extract(data_json,'$.RawJson'),'')<>json($raw)
                     """;
-                Add(payload,"$owner",b.OwnerId);Add(payload,"$id",b.ReplayId);Add(payload,"$raw",raw.GetRawText());payload.ExecuteNonQuery();
+                Add(payload,"$owner",b.OwnerId);Add(payload,"$id",b.ReplayId);Add(payload,"$raw",raw.GetRawText());
+                if(payload.ExecuteNonQuery()>0 && (b.CharacterId==RandomPick.SelectionId || b.OpponentCharacterId is null or RandomPick.SelectionId))
+                    changed.Add((b.OwnerId,b.ReplayId));
             }
             // Older archives did not retain the other player's rank. Enrich only missing
             // fields when a known replay is fetched again, without counting it as new.

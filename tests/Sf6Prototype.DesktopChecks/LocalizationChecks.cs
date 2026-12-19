@@ -24,6 +24,9 @@ internal static class LocalizationChecks
         File.WriteAllText(Path.Combine(root,"character-names.json"),System.Text.Json.JsonSerializer.Serialize(new CharacterNameCatalog(1,
             [new(1,"ryu",new(){["en"]="RYU",["zh-Hans"]="隆",["zh-Hant"]="隆",["ja"]="リュウ"})])));
         var archive=new Archive(store,new ProfileCache(root));archive.Load(owner);
+        var random=battle with {OpponentCharacterId=254,OpponentCharacter="Random",RawJson=System.Text.Json.JsonSerializer.SerializeToElement(new {
+            player2_info=new {player=new {short_id=battle.OpponentId},character_id=254,playing_character_id=1,playing_character_name="RYU"}
+        })};
         archive.Profiles.SaveStats(owner, """
             {"pageProps":{"fighter_banner_info":{"personal_info":{"short_id":"1234567890"}},
             "play":{"current_season_id":14,"season_ids":[14,13,0],"character_league_infos":[
@@ -232,6 +235,12 @@ internal static class LocalizationChecks
                 Check(history.CaptureState() is {Outcome:"胜",Character:"RYU",SelectedReplay:"LOCALIZED"} && history.Filtered.Count==1,"Switching languages preserves the active outcome, character and replay");
                 Check(history.Selected?.Result==result && history.Selected.Battle.Character=="RYU" && history.Selected.Tags.Single().Name=="我的タグ","Only presentation labels change; character and custom tag names stay intact");
                 var character=culture switch {"ja"=>"リュウ","zh-Hans" or "zh-Hant"=>"隆",_=>"RYU"};
+                var randomRow=archive.Row(random);
+                var randomLabel=culture switch {"ja"=>"ランダム","zh-Hans"=>"随机","zh-Hant"=>"隨機",_=>"Random"};
+                Check(randomRow.HasRandomPick && randomRow.OpponentCharacter==character && randomRow.OtherSide.Character==$"{randomLabel} → {character}" &&
+                    new HistoryMatchRow(random,true,archive.Profiles.Names).OpponentCharacter==character,"Random opponent details and history use localized character names");
+                randomRow.Update(archive.Row(random with {RawJson=null}));
+                Check(!randomRow.HasRandomPick && randomRow.OtherSide.Character==randomLabel,"A recycled row clears the badge when the pick is unavailable");
                 Check(history.Selected!.Character==character && ((HistoryView.CharacterChoice)((ComboBox)history.FindName("CharacterFilter")).SelectedItem).Name==character,"Rows and character filters share the official ID-based name mapping");
                 Check(((CharacterCard)((ListBox)scores.FindName("CharacterList")).SelectedItem).Name==character && requested==0,"Score cards localize without any data request");
                 stats.Reload(archive);

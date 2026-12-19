@@ -58,11 +58,11 @@ public sealed partial class BattleStore
     {
         var selected=ids.Distinct().ToArray();if(selected.Length==0)return [];
         using var db=Open();using var cmd=db.CreateCommand();
-        cmd.CommandText="SELECT json_remove(data_json,'$.RawJson') FROM battles WHERE "+FilterSql(cmd,filter)+
+        cmd.CommandText=$"SELECT {SummaryJson} FROM battles WHERE "+FilterSql(cmd,filter)+
             " AND replay_id IN (SELECT value FROM json_each($ids)) ORDER BY played_at DESC,replay_id";
         Add(cmd,"$ids",JsonSerializer.Serialize(selected));
         using var reader=cmd.ExecuteReader();var result=new List<Battle>();
-        while(reader.Read())result.Add(JsonSerializer.Deserialize<Battle>(reader.GetString(0))!);
+        while(reader.Read())result.Add(ReadSummary(reader.GetString(0)));
         return result;
     }
 }

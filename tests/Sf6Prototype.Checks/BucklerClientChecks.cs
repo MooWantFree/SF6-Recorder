@@ -77,6 +77,35 @@ internal static class BucklerClientChecks
 
         vault.Save(b);
         var selected = vault.Save(a);
+        var archive=new CfnArchive(root);
+        Check(!File.Exists(Path.Combine(root,"cfn-archive.sqlite")),"Login validation and failed responses never create a CFN data archive");
+        const string changedPage="""
+            {"pageProps":{"future_field":{"value":1,"access_token":"private"},"loginUser":{"id":"private"},
+             "replays":[{"nested":[{"sessionId":"private","cookie":"private","kept":true}]}]},"buildId":"private"}
+            """;
+        using(var future=Client(selected,_=>Task.FromResult(Ok(changedPage))))
+        {
+            try { await future.FetchPageAsync(a.AccountId,"rank",2,default); throw new Exception("Unknown format accepted"); }
+            catch(InvalidDataException) { }
+        }
+        var savedPage=archive.History("battlelog",a.AccountId,"rank/page-2").Single();
+        Check(savedPage.Json.Contains("future_field") && savedPage.Json.Contains("kept") && !savedPage.Json.Contains("private"),
+            "Even a changed replay format is recoverable without session metadata or credentials");
+        foreach(var value in new[]{1,1,2})
+        {
+            using var play=Client(selected,_=>Task.FromResult(Ok(JsonSerializer.Serialize(new {pageProps=new {play=new {value}}}))));
+            await play.FetchPlayAsync(b.AccountId,default);
+        }
+        var versions=new CfnArchive(root).History("play",b.AccountId).ToArray();
+        Check(versions.Length==3 && versions[0].Json.Contains("\"value\":2") && versions[1].Json==versions[2].Json &&
+            !archive.History("play",a.AccountId).Any(),"Earlier responses survive replacement, keyed by the requested player");
+        using(var db=new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(root,"cfn-archive.sqlite")}"))
+        {
+            db.Open();
+            using var cmd=db.CreateCommand();
+            cmd.CommandText="SELECT COUNT(*) FROM bodies";
+            Check(Convert.ToInt32(cmd.ExecuteScalar())==3,"Duplicate captures share one compressed body");
+        }
         var requestedModes = new List<int>();
         var requestedActs = new List<int>();
         using (var history = new BucklerClient(settings, selected, vault, _ => new ReplyHandler(async request =>
@@ -103,6 +132,8 @@ internal static class BucklerClientChecks
             var career = await history.FetchMatchupsAsync(a.AccountId, SeasonMatchups.AllSeasons, MatchupMode.Ranked, CancellationToken.None);
             Check(requestedActs.SequenceEqual([0,0,0,0,0,-1]) && requestedModes.Last()==2 &&
                 career is { Act: -1, Mode: MatchupMode.Ranked }, "Career totals use CFN's all-season filter and preserve the mode");
+            Check(archive.History("matchups",a.AccountId).Select(row=>row.Variant).Distinct().Count()==6,
+                "The response archive distinguishes all modes and the career filter");
             try { await history.FetchMatchupsAsync(a.AccountId,-2,MatchupMode.All,CancellationToken.None); throw new Exception("Invalid ACT accepted"); }
             catch (ArgumentException) { Check(history.Requests==6,"Other negative ACT values are rejected before sending"); }
         }

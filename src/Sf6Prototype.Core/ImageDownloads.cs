@@ -64,9 +64,11 @@ public sealed class ImageDownloads(IImageSource source,Action<ImageDownload> ima
 public sealed class ImageClient : IImageSource, IDisposable
 {
     private readonly HttpClient _http;
-    public ImageClient(ConnectionSettings settings, SavedSession session):this(settings.CreateHandler(CookieVault.ToContainer(session)),session.UserAgent) { }
-    internal ImageClient(HttpMessageHandler handler,string userAgent)
+    private readonly CfnArchive _archive;
+    public ImageClient(ConnectionSettings settings, SavedSession session,string directory):this(settings.CreateHandler(CookieVault.ToContainer(session)),session.UserAgent,new(directory)) { }
+    internal ImageClient(HttpMessageHandler handler,string userAgent,CfnArchive archive)
     {
+        _archive=archive;
         // Images can use the current session but never write credentials back. A late
         // image response must not overwrite a refreshed session or restore a logged-out account.
         _http = new HttpClient(handler)
@@ -98,7 +100,9 @@ public sealed class ImageClient : IImageSource, IDisposable
         var temporary=image.Destination+"."+Guid.NewGuid().ToString("N")+".tmp";
         try
         {
-            await File.WriteAllBytesAsync(temporary, bytes.ToArray(), token);
+            var content=bytes.ToArray();
+            await _archive.RecordImageAsync(image.Destination,content);
+            await File.WriteAllBytesAsync(temporary,content,token);
             token.ThrowIfCancellationRequested();
             if(File.Exists(image.Destination)) File.Replace(temporary,image.Destination,null);
             else File.Move(temporary,image.Destination);

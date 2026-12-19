@@ -42,7 +42,7 @@
           <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Uid}" FontSize="11" Style="{StaticResource Number}"/><TextBlock Style="{StaticResource CopyGlyph}" Margin="5,0,0,0"/></StackPanel>
         </Button>
         <ContentControl Grid.Row="2" Content="{Binding Image}" Style="{StaticResource Portrait}" Width="44" Height="44" HorizontalAlignment="Center" Margin="0,8,0,0"/>
-        <TextBlock Grid.Row="3" Text="{Binding Character}" FontSize="12" TextAlignment="Center" Margin="0,4,0,0"/>
+        <TextBlock Grid.Row="3" Text="{Binding Character}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
         <TextBlock Grid.Row="4" Style="{StaticResource Number}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource Ink}" ToolTip="{Binding ScoreTip}"><Run Text="{Binding RankLabel,Mode=OneWay}" Foreground="{Binding Rank,Converter={StaticResource RankColor}}"/><Run Text="{Binding LpSuffix,Mode=OneWay}"/></TextBlock>
         <TextBlock Grid.Row="5" x:Name="Mr" Text="{Binding Mr}" Style="{StaticResource Number}" FontSize="12" Foreground="{StaticResource Ink2}" TextAlignment="Center" Margin="0,2,0,0" ToolTip="{Binding ScoreTip}"/>
         <TextBlock Grid.Row="6" x:Name="Change" Text="{Binding Change}" Style="{StaticResource Number}" FontSize="12" TextAlignment="Center" Margin="0,4,0,0" Foreground="{StaticResource Ink3}" ToolTip="{Binding ScoreTip}"/>

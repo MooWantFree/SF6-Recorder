@@ -5,6 +5,13 @@ namespace Sf6Prototype;
 
 public sealed partial class BattleStore
 {
+    // Only random selections (or legacy opponents without an ID) need the original replay to resolve picks.
+    private static readonly string SummaryJson=$"""
+        CASE WHEN character_id={RandomPick.SelectionId} OR COALESCE(json_extract(data_json,'$.OpponentCharacterId'),{RandomPick.SelectionId})={RandomPick.SelectionId}
+             THEN data_json ELSE json_remove(data_json,'$.RawJson') END
+        """;
+    private static Battle ReadSummary(string json)=>JsonSerializer.Deserialize<Battle>(json)!.ToSummary();
+
     // Read models are disposable in-memory projections. No schema or archived JSON changes.
     // A bounded set of players covers foreground browsing plus automatic account refresh.
     private sealed class SummaryCache
@@ -65,11 +72,11 @@ public sealed partial class BattleStore
         if (offset < 0 || count < 0) throw new ArgumentOutOfRangeException();
         using var db = Open(); using var cmd = db.CreateCommand();
         // Select IDs before projecting JSON, so a sort cannot deserialize every candidate.
-        cmd.CommandText = "SELECT json_remove(data_json,'$.RawJson') FROM battles WHERE rowid IN (SELECT rowid FROM battles WHERE " + FilterSql(cmd, filter) +
+        cmd.CommandText = $"SELECT {SummaryJson} FROM battles WHERE rowid IN (SELECT rowid FROM battles WHERE " + FilterSql(cmd, filter) +
             " ORDER BY played_at DESC,replay_id LIMIT $count OFFSET $offset) ORDER BY played_at DESC,replay_id";
         Add(cmd, "$count", count); Add(cmd, "$offset", offset);
         using var reader = cmd.ExecuteReader(); var result = new List<Battle>();
-        while (reader.Read()) result.Add(JsonSerializer.Deserialize<Battle>(reader.GetString(0))!);
+        while (reader.Read()) result.Add(ReadSummary(reader.GetString(0)));
         return result;
     }
     // The two timestamps distinguish new matches from backfilled history and re-read pages.
@@ -128,13 +135,13 @@ public sealed partial class BattleStore
         var started = Stopwatch.GetTimestamp();
         var initial = cache.Ordered == null;
         using var db = Open(); using var cmd = db.CreateCommand();
-        cmd.CommandText = "SELECT json_remove(data_json,'$.RawJson') FROM battles WHERE owner_id=$owner" +
+        cmd.CommandText = $"SELECT {SummaryJson} FROM battles WHERE owner_id=$owner" +
             (initial ? "" : " AND replay_id IN (SELECT value FROM json_each($ids))");
         Add(cmd, "$owner", owner);
         if (!initial) Add(cmd, "$ids", JsonSerializer.Serialize(cache.Dirty));
         // Apply only after a complete successful read; failed reads remain retryable.
         using var reader = cmd.ExecuteReader(); var loaded = new List<Battle>();
-        while (reader.Read()) loaded.Add(JsonSerializer.Deserialize<Battle>(reader.GetString(0))!);
+        while (reader.Read()) loaded.Add(ReadSummary(reader.GetString(0)));
         foreach (var battle in loaded) cache.Rows[battle.ReplayId] = battle;
         var changedIds=loaded.Select(b=>b.ReplayId).ToHashSet();
         var additions=loaded.OrderByDescending(b=>b.PlayedAt).ThenBy(b=>b.ReplayId,StringComparer.Ordinal).ToList();
