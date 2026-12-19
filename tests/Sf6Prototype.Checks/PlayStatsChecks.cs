@@ -27,6 +27,8 @@ internal static class PlayStatsChecks
         var stats = cache.Stats(id)!;
         Check(stats.AvailableSeasons.SequenceEqual([14,13]) && (stats with {Seasons=null}).AvailableSeasons.Last()==0,
             "Official seasons are retained and old caches can select earlier ACTs");
+        Check(stats.MatchupSeasons.SequenceEqual([-1,14,13]) && (stats with {Seasons=null}).MatchupSeasons.First()==-1,
+            "The cumulative matchup filter comes first even on profiles without a cached season list");
         const string matrix = """
         {"response":{"character_win_rates_by_rival_character":[
          {"character_id":1,"character_name":"Raw","rival_character_win_rates":[
@@ -85,14 +87,21 @@ internal static class PlayStatsChecks
         } } });
         var chart = OfficialMatchups.Parse(new DateOnly(2026,11,1),chartJson);
         chart.Save(dir);
-        var saved=OfficialMatchups.Read(dir)!;
+        var saved=OfficialMatchups.Read(dir,chart.Month)!;
         Check(saved.Month==chart.Month && saved.Find(8,16,21)==new OfficialRate(5072,true) &&
             saved.Find(7,16,1)==new OfficialRate(7000,false) && saved.Find(8,16,1)==new OfficialRate(8000,false),
             "Official cache preserves directional matchup IDs, league and small samples in hundredths of a percent");
         Check(saved.Find(7,16,16)==null && saved.Find(7,16,4)==null && saved.Find(7,21,16)==null,
             "Mirror, missing and unreported rates remain unavailable");
-        File.WriteAllText(Path.Combine(dir,"official-matchups.json"),"{");
-        Check(OfficialMatchups.Read(dir)==null,"Damaged public cache does not prevent profile display");
+        var earlier=chart.Month.AddMonths(-1);
+        (chart with {Month=earlier}).Save(dir);
+        Check(OfficialMatchups.Read(dir,earlier)?.Month==earlier && OfficialMatchups.Read(dir,chart.Month)?.Month==chart.Month,
+            "Downloading a previous month does not overwrite a newer chart");
+        File.Move(Path.Combine(dir,"official-matchups-202610.json"),Path.Combine(dir,"official-matchups.json"));
+        File.WriteAllText(Path.Combine(dir,"official-matchups-202611.json"),"{");
+        Check(OfficialMatchups.Read(dir,chart.Month)==null && OfficialMatchups.Read(dir,earlier)?.Month==earlier &&
+            OfficialMatchups.Read(dir,chart.Month,allowOlder:true)?.Month==earlier,
+            "Only auto may fall back to an older chart and legacy data is still available by month");
         return checks;
     }
 }

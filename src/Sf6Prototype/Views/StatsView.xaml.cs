@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
 namespace Sf6Prototype;
@@ -19,7 +20,9 @@ public partial class StatsView : UserControl
     private int? _fighter;
     private OfficialMatchups? _official;
     private bool _officialLoading;
-    public event Action? OfficialRequested;
+    private bool _officialFailed;
+    public event Action<DateOnly?,bool>? OfficialRequested;
+    public event Action<Uri>? OfficialPageRequested;
     private sealed record Choice<T>(T Id, string Label);
     public event Func<int,MatchupMode,Task<SeasonMatchups?>>? MatchupsRequested;
     public event Action? ScopeChanged;
@@ -62,12 +65,43 @@ public partial class StatsView : UserControl
         InitializeComponent();
         TableLayout.AlignHeader(FighterHeaderHost, Fighters);
         TableLayout.AlignHeader(RivalHeaderHost, RivalScroll);
+        SeasonPicker.DropDownOpened += SeasonPickerOpened;
+        Reference.Changed += retry => UpdateReference(retry, resetScroll:false);
+        Reference.OfficialLink.Click += (_, _) => OfficialPageRequested?.Invoke(BucklerClient.MatchupPage(Localization.Culture.Name));
+    }
+
+    private void SeasonPickerOpened(object? sender, EventArgs e)
+    {
+        // WPF can scroll the first option partly offscreen when it focuses the current ACT.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (SeasonPicker.IsDropDownOpen && SeasonPicker.SelectedIndex <= 1 &&
+                SeasonPicker.Template.FindName("PART_Popup", SeasonPicker) is Popup { Child: { } child })
+                TableLayout.FindViewer(child)?.ScrollToTop();
+        }, System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
 
     internal async Task CaptureSectionsAsync()
     {
         if (!App.Capture) return;
         if (_stats == null) SetBusy(true);
+        if (SeasonPicker.IsVisible && SeasonPicker.Template.FindName("PART_Popup", SeasonPicker) is Popup popup)
+        {
+            SeasonPicker.IsDropDownOpen = true;
+            await Task.Delay(250);
+            if (VisualTreeHelper.GetParent(popup.Child) is FrameworkElement surface)
+                UiCapture.SaveLater(surface, "ui-stats-seasons.png");
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            SeasonPicker.IsDropDownOpen = false;
+        }
+        if (_stats != null && Reference.IsVisible)
+        {
+            await Reference.CapturePickersAsync();
+            Reference.Select(_official?.Month, ReferenceTier == 8 ? 7 : 8);
+            UiCapture.SaveLater(this, "ui-stats-manual.png");
+            await Task.Delay(250);
+            Reference.Select(null, null);
+        }
         var previous = _stats?.AvailableSeasons.FirstOrDefault(id => id != _stats.Act &&
             _archive.Profiles.Matchups(_stats.Owner, id) != null, -1) ?? -1;
         if (previous >= 0 && _stats != null)
@@ -107,14 +141,15 @@ public partial class StatsView : UserControl
             Sections.SelectedIndex = 0;
         }
         _stats = stats;
-        if (stats == null || (_filtered != null && !stats.AvailableSeasons.Contains(_filtered.Act))) _filtered = null;
+        if (stats == null || (_filtered != null && !stats.MatchupSeasons.Contains(_filtered.Act))) _filtered = null;
         UpdateVisibility();
         if (stats != null)
         {
             _bindingFilters = true;
             try
             {
-                SeasonPicker.ItemsSource = stats.AvailableSeasons.Select(id => new Choice<int>(id,
+                SeasonPicker.ItemsSource = stats.MatchupSeasons.Select(id => new Choice<int>(id,
+                    id == SeasonMatchups.AllSeasons ? Strings.StatsAllSeasons :
                     Localization.Format(id == stats.Act ? Strings.CurrentSeason : Strings.SeasonNumber, id))).ToArray();
                 ModePicker.ItemsSource = new Choice<MatchupMode>[] {
                     new(MatchupMode.All, Strings.StatsModes), new(MatchupMode.Ranked, Strings.RankedMatch),
@@ -143,7 +178,7 @@ public partial class StatsView : UserControl
 
     public async Task SelectMatchupsAsync(int act, MatchupMode mode, bool refresh = false)
     {
-        if (_pendingFilter != null || _stats is not { } stats || !stats.AvailableSeasons.Contains(act)) return;
+        if (_pendingFilter != null || _stats is not { } stats || !stats.MatchupSeasons.Contains(act)) return;
         try
         {
             if (act == stats.Act && mode == MatchupMode.All) _filtered = null;
@@ -209,11 +244,13 @@ public partial class StatsView : UserControl
     {
         public string Detail => $"{Name}  {Value}";
     }
-    private sealed record Fighter(CharacterRecord Data, string Name, ImageSource? Image, string Rating, Brush Color, OfficialRate? Official)
+    private sealed record Fighter(CharacterRecord Data, string Name, ImageSource? Image, CharacterRank? Rank, Brush Color, OfficialRate? Official)
     {
         public Visibility Portrait => Show(Data.Id != PlayStats.All);
         public Visibility Aggregate => Show(Data.Id == PlayStats.All);
-        public Visibility RatingVisibility => Show(Rating.Length > 0);
+        public string RankLabel => Data.Id == PlayStats.All ? "" : Rank?.RankName ?? ScoreDisplay.NewChallenger;
+        public string RankScores => Rank == null ? "" :
+            (Rank.Lp >= 0 ? $"  {Rank.LpText} LP" : "") + (Rank.Mr > 0 ? $"  ·  {Rank.MrText} MR" : "");
         public string Matches => Data.Matches.ToString("N0");
         // Subtract the displayed rates so the difference agrees with both columns.
         private decimal? WinPercent => Data.Matches > 0 ? decimal.Round(100m * Data.Wins / Data.Matches, 2) : null;
@@ -224,7 +261,7 @@ public partial class StatsView : UserControl
         public int DifferenceSign => Math.Sign(Difference ?? 0);
         public string DifferenceText => Difference is decimal points ? $"{points:+0.00;-0.00;0.00}%" : "—";
         public string Record => Localization.Format(Strings.MatchCount, Matches);
-        public string AccessibleName => $"{Name}  {Record}  {Rate}  {Rating}";
+        public string AccessibleName => $"{Name}  {Record}  {Rate}  {RankLabel}{RankScores}";
         public GridLength Filled => Star(Data.Rate ?? 0);
         public GridLength Remaining => Star(1 - (Data.Rate ?? 0));
     }
@@ -234,9 +271,8 @@ public partial class StatsView : UserControl
     {
         var all = record.Id == PlayStats.All;
         var name = all ? Strings.AllCharacters : _archive.Profiles.Names.Display(record.Id, record.Name);
-        var rating = rank == null ? "" : $"{rank.RankName}  {rank.LpText} LP" + (rank.Mr > 0 ? $"  ·  {rank.MrText} MR" : "");
         var color = record.Rate switch { > 0.5 => "Win", < 0.5 => "Loss", _ => "Ink2" };
-        return new(record, name, all ? null : _archive.Image(record.Id, record.Name), rating, (Brush)FindResource(color), official);
+        return new(record, name, all ? null : _archive.Image(record.Id, record.Name), rank, (Brush)FindResource(color), official);
     }
 
     private void SectionChanged(object sender, SelectionChangedEventArgs e)
@@ -248,7 +284,7 @@ public partial class StatsView : UserControl
     }
     private CharacterRank? CurrentRank(int fighter) =>
         fighter != PlayStats.All && _stats != null && (_filtered == null || (_filtered.Act == _stats.Act && _filtered.Mode is MatchupMode.All or MatchupMode.Ranked))
-            ? _stats.Ranks.FirstOrDefault(rank => rank.CharacterId == fighter) : null;
+            ? _stats.Ranks.FirstOrDefault(rank => rank.CharacterId == fighter && rank.Ranked) : null;
 
     private void DisplaySection()
     {
@@ -273,14 +309,22 @@ public partial class StatsView : UserControl
         if (Fighters.SelectedItem is not Fighter fighter) return;
         _fighter = fighter.Data.Id;
         RivalTitle.Text = Localization.Format(Strings.StatsVs, fighter.Name);
-        ShowRivals();
-        if (CurrentRank(fighter.Data.Id)?.MatchupTier() != null) OfficialRequested?.Invoke();
+        UpdateReference(retry:false, resetScroll:true);
     }
-    public void SetOfficial(OfficialMatchups? chart, bool loading)
+    private int? ReferenceTier => _fighter is int id && id != PlayStats.All
+        ? Reference.Tier ?? CurrentRank(id)?.MatchupTier() : null;
+
+    private void UpdateReference(bool retry, bool resetScroll)
     {
-        if (_official == chart && _officialLoading == loading) return;
+        if (ReferenceTier != null) OfficialRequested?.Invoke(Reference.Month, retry);
+        ShowRivals(resetScroll);
+    }
+    public void SetOfficial(OfficialMatchups? chart, bool loading, bool failed = false)
+    {
+        if (_official == chart && _officialLoading == loading && _officialFailed == failed) return;
         _official = chart;
         _officialLoading = loading;
+        _officialFailed = failed;
         if (Sections.SelectedIndex == 0) ShowRivals(resetScroll:false);
     }
     private void SortClicked(object sender, RoutedEventArgs e)
@@ -292,9 +336,10 @@ public partial class StatsView : UserControl
     private void ShowRivals(bool resetScroll = true)
     {
         if (_stats == null || _fighter == null) return;
-        var tier = CurrentRank(_fighter.Value)?.MatchupTier();
-        OfficialScope.Text = tier == null ? "" : _official == null ? (_officialLoading ? Strings.Loading : Strings.StatsOfficialUnavailable)
-            : $"CFN  ·  {_official.Month:yyyy-MM}  ·  {CharacterRank.TierName(tier.Value)}  ·  {Strings.RankedMatch}";
+        var tier = ReferenceTier;
+        var chart = Reference.Month == null || Reference.Month == _official?.Month ? _official : null;
+        Reference.Visibility = Show(_fighter != PlayStats.All);
+        Reference.Update(tier == null ? null : chart?.Month, tier, _officialLoading, _officialFailed);
         ByOfficial.ToolTip = tier == null ? Strings.StatsOfficialScope : Strings.StatsOfficialHint;
         foreach (var header in new[] { ByMatches, ByRate, ByOfficial, ByDifference })
         {
@@ -303,7 +348,7 @@ public partial class StatsView : UserControl
                 _descending ? Strings.StatsDescending : Strings.StatsAscending);
         }
         var rows = (_filtered?.Rivals ?? _stats.Rivals).GetValueOrDefault(_fighter.Value) ?? [];
-        var fighters = rows.Select(r => Row(r, official: tier is int group ? _official?.Find(group, _fighter.Value, r.Id) : null));
+        var fighters = rows.Select(r => Row(r, official: tier is int group ? chart?.Find(group, _fighter.Value, r.Id) : null));
         double? Key(Fighter row) => _sortBy == ByDifference ? (double?)row.Difference :
             _sortBy == ByOfficial ? row.Official?.BasisPoints : _sortBy == ByRate ? row.Data.Rate : row.Data.Matches;
         var sorted = fighters.OrderBy(row => Key(row) == null);

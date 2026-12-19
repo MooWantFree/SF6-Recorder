@@ -21,6 +21,12 @@ public partial class App : Application
     public static bool AutoSync { get; private set; }
     public static bool Capture { get; private set; }
     public static bool IsShuttingDown { get; private set; }
+    internal static void OpenWebPage(Uri page, StatusToast toast)
+    {
+        try { Process.Start(new ProcessStartInfo { FileName = page.AbsoluteUri, UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        { toast.Show(Strings.OpenWebPageFailed, true); }
+    }
     public static Size? StartSize { get; private set; }
     public static DateTimeOffset StartedAt {get;private set;}=DateTimeOffset.UtcNow;
     protected override void OnStartup(StartupEventArgs e)

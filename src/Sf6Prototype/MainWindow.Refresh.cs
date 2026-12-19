@@ -8,41 +8,60 @@ public partial class MainWindow
     private CancellationTokenSource? _officialCancellation;
     private Task _officialDownload = Task.CompletedTask;
     private DateTimeOffset _officialRetry;
+    private (DateOnly Month, bool Automatic)? _officialTarget;
 
-    private void EnsureOfficialMatchups()
+    private void EnsureOfficialMatchups(DateOnly? selection, bool retry)
     {
         var now = DateTimeOffset.UtcNow;
-        var month = OfficialMatchups.LatestMonth(now);
-        if (_exitRequested || !_officialDownload.IsCompleted || now < _officialRetry || _official?.Month >= month) return;
-        _officialDownload = LoadOfficialMatchupsAsync(month);
+        var month = selection ?? OfficialMatchups.LatestMonth(now);
+        var target = (month, selection == null);
+        if (_exitRequested || (!retry && _officialTarget == target &&
+            (!_officialDownload.IsCompleted || now < _officialRetry || _official?.Month == month))) return;
+        _officialCancellation?.Cancel();
+        _officialTarget = target;
+        _officialRetry = default;
+        var cancellation = _officialCancellation = new CancellationTokenSource();
+        _officialDownload = LoadOfficialMatchupsAsync(month, selection == null, cancellation, _officialDownload);
     }
 
-    private async Task LoadOfficialMatchupsAsync(DateOnly month)
+    private async Task LoadOfficialMatchupsAsync(DateOnly month, bool automatic, CancellationTokenSource cancellation, Task previous)
     {
-        using var cancellation = _officialCancellation = new CancellationTokenSource();
         var token = cancellation.Token;
+        var chart = _official?.Month == month ? _official : null;
+        var failed = false;
         try
         {
-            _official ??= await Task.Run(() => OfficialMatchups.Read(App.DataDirectory), token);
+            if (chart != null && previous.IsCompleted) return;
+            Stats.SetOfficial(chart, loading:true);
+            await previous;
             token.ThrowIfCancellationRequested();
-            if (App.Capture || _official?.Month >= month) return;
-            Stats.SetOfficial(_official, loading:true);
-            var chart = await OfficialMatchups.FetchAsync(_settings, month, token);
+            chart ??= await Task.Run(() => OfficialMatchups.Read(App.DataDirectory, month, allowOlder:automatic), token);
             token.ThrowIfCancellationRequested();
-            _official = chart;
-            await Task.Run(() => chart.Save(App.DataDirectory), token);
+            if (App.Capture || chart?.Month == month) return;
+            if (chart != null) Stats.SetOfficial(chart, loading:true);
+            chart = await OfficialMatchups.FetchAsync(_settings, month, token);
+            token.ThrowIfCancellationRequested();
+            try { await Task.Run(() => chart.Save(App.DataDirectory), token); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            { Diagnostics.Write("matchups", "save", ex); }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Delayed publication or a network failure must not hide the last available chart.
-            _officialRetry = DateTimeOffset.UtcNow.AddMinutes(5);
+            failed = true;
             Diagnostics.Write("matchups", "update", ex);
         }
         finally
         {
-            _officialCancellation = null;
-            if (!_exitRequested) Stats.SetOfficial(_official, loading:false);
+            // A late response must not overwrite a newer month selected while the request was running.
+            cancellation.Dispose();
+            if (ReferenceEquals(_officialCancellation, cancellation))
+            {
+                _officialCancellation = null;
+                if (failed) _officialRetry = DateTimeOffset.UtcNow.AddMinutes(5);
+                _official = chart;
+                if (!_exitRequested) Stats.SetOfficial(chart, loading:false, failed:failed);
+            }
         }
     }
 

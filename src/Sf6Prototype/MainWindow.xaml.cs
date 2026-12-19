@@ -116,6 +116,7 @@ public partial class MainWindow : ChromeWindow
         Scores.DataRequested += () => _ = EnsureScoreRangeAsync();
         Stats.MatchupsRequested += LoadMatchupsAsync;
         Stats.OfficialRequested += EnsureOfficialMatchups;
+        Stats.OfficialPageRequested += page => App.OpenWebPage(page, Toast);
         Stats.RetryRequested += () => _ = EnsureCurrentViewAsync();
         Stats.ScopeChanged += () => { if (_ready && PageTabs.SelectedIndex == 2) RefreshViewedPlayerUi(); };
         PreviewMouseDown += async (_,e) =>

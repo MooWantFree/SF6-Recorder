@@ -52,17 +52,20 @@ public sealed class StatsSkeletonRows : FrameworkElement
             {
                 case StatsRowKind.Fighters:
                     Bar(0, y, 40, 40, track);
-                    Bar(52, y - 9, name, 12);
-                    Bar(52, y + 11, 38, 8, track);
-                    Bar(width - 52, y, 52, 12);
+                    var fighterCenter = 40 + (width - 40) * .2;
+                    var rateCenter = 40 + (width - 40) * .7;
+                    Bar(fighterCenter - name / 2d, y - 9, name, 12);
+                    Bar(fighterCenter - 19, y + 11, 38, 8, track);
+                    Bar(rateCenter - 26, y - 9, 52, 12);
+                    Bar(rateCenter - 48, y + 11, 96, 8, track);
                     break;
                 case StatsRowKind.Rivals:
                     Bar(0, y, 32, 32, track);
-                    Bar(42, y, name);
-                    Bar(214, y, 30);
-                    Bar(264, y, width - 454, 24, track);
-                    Bar(width - 134, y, 50);
-                    Bar(width - 50, y, 50);
+                    Bar(40, y, name);
+                    Bar(210 - 15, y, 30);
+                    Bar(260, y, width - 472, 24, track);
+                    Bar(width - 150 - 25, y, 50);
+                    Bar(width - 48 - 25, y, 50);
                     break;
                 case StatsRowKind.Legend:
                     dc.DrawEllipse(block, null, new Point(5, y), 5, 5);

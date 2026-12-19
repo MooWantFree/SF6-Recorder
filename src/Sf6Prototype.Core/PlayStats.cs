@@ -20,6 +20,9 @@ public enum MatchupMode { All = 1, Ranked = 2, Casual = 3, CustomRoom = 4, Battl
 public sealed record SeasonMatchups(string Owner, int Act, DateTimeOffset FetchedAt,
     CharacterRecord Overall, CharacterRecord[] Characters, Dictionary<int,CharacterRecord[]> Rivals)
 {
+    // CFN's matchup filter uses -1 for career totals. ACT 0 is a separate season.
+    public const int AllSeasons = -1;
+
     // Existing season snapshots were always fetched with the all-modes filter.
     public MatchupMode Mode { get; init; } = MatchupMode.All;
 
@@ -89,6 +92,7 @@ public sealed record PlayStats(string Owner, DateTimeOffset FetchedAt, int Act,
     // Older snapshots predate the season list. Buckler numbers ACTs from zero.
     [JsonIgnore] public IEnumerable<int> AvailableSeasons => Seasons is { Length: > 0 }
         ? Seasons : Enumerable.Range(0, Act + 1).Reverse();
+    [JsonIgnore] public IEnumerable<int> MatchupSeasons => AvailableSeasons.Prepend(SeasonMatchups.AllSeasons);
     [JsonIgnore] public SeasonMatchups Current => new(Owner, Act, FetchedAt, Overall, Characters, Rivals);
 
     public static PlayStats Parse(string json, string owner, DateTimeOffset fetchedAt)

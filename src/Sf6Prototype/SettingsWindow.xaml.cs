@@ -282,12 +282,7 @@ public partial class SettingsWindow : ChromeWindow
         }
     }
     private void GitHub_Click(object sender,RoutedEventArgs e) => OpenWebPage(new Uri(GitHubUpdates.RepositoryUrl));
-    private void OpenWebPage(Uri page)
-    {
-        try { Process.Start(new ProcessStartInfo {FileName=page.AbsoluteUri,UseShellExecute=true}); }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-        { UpdateToast.Show(Strings.OpenWebPageFailed,true); }
-    }
+    private void OpenWebPage(Uri page) => App.OpenWebPage(page, UpdateToast);
     private void ResetUpdateMirrors_Click(object sender, RoutedEventArgs e) =>
         UpdateMirrorsBox.Text = ConnectionSettings.DefaultUpdateMirrors.ReplaceLineEndings();
     private void ValidateUpdateSources(ConnectionSettings settings)

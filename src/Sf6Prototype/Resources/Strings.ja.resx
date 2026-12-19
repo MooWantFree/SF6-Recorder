@@ -1445,16 +1445,26 @@
   <data name="StatsDescending" xml:space="preserve"><value>降順</value></data>
   <data name="StatsRecent" xml:space="preserve"><value>過去100戦平均のバトルの傾向</value></data>
   <data name="StatsCareer" xml:space="preserve"><value>全ACT</value></data>
+  <data name="StatsAllSeasons" xml:space="preserve"><value>累計</value></data>
   <data name="StatsEmpty" xml:space="preserve"><value>プレイヤーデータを読み込めませんでした</value></data>
   <data name="StatsRetry" xml:space="preserve"><value>再試行</value></data>
   <data name="StatsGames" xml:space="preserve"><value>対戦数</value></data>
   <data name="StatsRate" xml:space="preserve"><value>勝率</value></data>
-  <data name="StatsOfficialRate" xml:space="preserve"><value>同ランク勝率</value></data>
+  <data name="StatsOfficialRate" xml:space="preserve"><value>基準勝率</value></data>
+  <data name="StatsOpenOfficial" xml:space="preserve"><value>CFN 公式サイトで対戦勝率を表示</value></data>
   <data name="StatsDifference" xml:space="preserve"><value>差</value></data>
-  <data name="StatsDifferenceHint" xml:space="preserve"><value>個人の勝率から同ランク勝率を引いた差（ポイント）</value></data>
-  <data name="StatsOfficialHint" xml:space="preserve"><value>選択中のキャラクターと同じランク帯での月間対戦勝率です。ランクマッチのクラシックとモダンを合算しています。</value></data>
-  <data name="StatsOfficialScope" xml:space="preserve"><value>今シーズンのランクがあるキャラクターを選び、全モードまたはランクマッチを選択してください。</value></data>
-  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>公式データを取得できません</value></data>
+  <data name="StatsReferenceMonth" xml:space="preserve"><value>比較する月</value></data>
+  <data name="StatsReferenceTier" xml:space="preserve"><value>比較するランク</value></data>
+  <data name="StatsSelectTier" xml:space="preserve"><value>ランクを選択</value></data>
+  <data name="StatsLatestMonth" xml:space="preserve"><value>自動（最新月）</value></data>
+  <data name="StatsFollowFighter" xml:space="preserve"><value>自動（キャラに連動）</value></data>
+  <data name="StatsResetReference" xml:space="preserve"><value>月とランクを自動に戻す</value></data>
+  <data name="StatsPreviousYear" xml:space="preserve"><value>前年</value></data>
+  <data name="StatsNextYear" xml:space="preserve"><value>翌年</value></data>
+  <data name="StatsDifferenceHint" xml:space="preserve"><value>個人の勝率から基準勝率を引いた差（ポイント）</value></data>
+  <data name="StatsOfficialHint" xml:space="preserve"><value>選択した月・ランク帯の公式ランクマッチ対戦勝率です。クラシックとモダンを合算しています。</value></data>
+  <data name="StatsOfficialScope" xml:space="preserve"><value>キャラクターを選択してください。ランクがない場合は比較するランクを手動で選べます。</value></data>
+  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>公式データを取得できません。クリックで再試行します。</value></data>
   <data name="StatsSmallSample" xml:space="preserve"><value>* 対戦数が少ないため参考値です。</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>使用キャラ数</value></data>
   <data name="StatsVs" xml:space="preserve"><value>{0}の対戦相手</value></data>

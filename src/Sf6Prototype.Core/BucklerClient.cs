@@ -15,17 +15,22 @@ public interface IBattleSource
 public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameSource, IDisposable
 {
     public const string Origin = "https://www.streetfighter.com";
-    public static string ProfilePath(string owner, string language)
+    private static string LocalizedRoot(string language)
     {
-        if (owner.Length != 10 || !owner.All(char.IsAsciiDigit)) throw new ArgumentException(Strings.InvalidPlayerUid);
         // English is CFN's default locale and needs no path prefix.
         var prefix = language switch
         {
             "en" => "", "zh-Hans" => "zh-hans/", "zh-Hant" => "zh-hant/", "ja" => "ja-jp/",
             _ => throw new ArgumentException(Strings.InvalidLanguage)
         };
-        return $"/6/buckler/{prefix}profile/{owner}";
+        return $"/6/buckler/{prefix}";
     }
+    public static string ProfilePath(string owner, string language)
+    {
+        if (owner.Length != 10 || !owner.All(char.IsAsciiDigit)) throw new ArgumentException(Strings.InvalidPlayerUid);
+        return $"{LocalizedRoot(language)}profile/{owner}";
+    }
+    public static Uri MatchupPage(string language) => new(Origin + LocalizedRoot(language) + "stats/dia");
     private readonly HttpClient _http;
     private readonly CookieContainer _cookies;
     private readonly CookieVault _vault;
@@ -104,7 +109,7 @@ public sealed class BucklerClient : IRefreshSource, IRankSource, ICharacterNameS
     public async Task<SeasonMatchups> FetchMatchupsAsync(string owner, int act, MatchupMode mode, CancellationToken token)
     {
         var id = PlayerLookup.ParseUid(owner);
-        if (act < 0) throw new ArgumentException(Strings.InvalidSeasonFilter);
+        if (act < SeasonMatchups.AllSeasons) throw new ArgumentException(Strings.InvalidSeasonFilter);
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
         var payload = JsonSerializer.Serialize(new { targetShortId = long.Parse(id), targetSeasonId = act, targetModeId = (int)mode, lang = "zh-hans" });
         var (code, body) = await GetAsync("/6/buckler/api/profile/play/act/characterwinratebyrivalcharacter", token, payload);

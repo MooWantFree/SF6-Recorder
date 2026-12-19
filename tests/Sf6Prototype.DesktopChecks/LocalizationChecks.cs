@@ -35,12 +35,16 @@ internal static class LocalizationChecks
                 "received_punish_counter":1,"received_drive_impact_to_drive_impact":1.1,"stun":1.2,"received_stun":1.3,
                 "throw_count":1.4,"received_throw_count":1.5,"throw_tech":1.6,"corner_time":1.7,"cornered_time":1.8,
                 "rank_match_play_count":9999,"target_clear_count":8765},
-            "character_win_rates":[{"character_id":1,"character_name":"Original","battle_count":20,"win_count":9}],
+            "character_win_rates":[{"character_id":1,"character_name":"Original","battle_count":20,"win_count":9},
+              {"character_id":2,"character_name":"LUKE","battle_count":2,"win_count":1}],
             "character_win_rates_by_rival_character":[{"character_id":1,"rival_character_win_rates":[
               {"rival_character_id":2,"battle_count":12,"win_count":3},{"rival_character_id":3,"battle_count":6,"win_count":5},
-              {"rival_character_id":4,"battle_count":2,"win_count":1}]}]}}}
+              {"rival_character_id":4,"battle_count":2,"win_count":1}]},
+              {"character_id":2,"rival_character_win_rates":[{"rival_character_id":4,"battle_count":2,"win_count":1}]}]}}}
             """,DateTimeOffset.UtcNow);
         var stats=new StatsView();
+        // Application resource invalidations propagate through registered windows, including hidden ones.
+        var statsHost=new Window { Content=stats };
         var fighters=(ListBox)stats.FindName("Fighters");
         var rivals=(ItemsControl)stats.FindName("Rivals");
         var seasons=(ComboBox)stats.FindName("SeasonPicker");
@@ -60,14 +64,52 @@ internal static class LocalizationChecks
         Check(fighters.SelectedIndex==1 && Order().SequenceEqual([2,3,4]),"The most played fighter shows all opponents, including small samples");
         var tiers=Enumerable.Range(1,8).Select(_=>new Dictionary<int,Dictionary<int,OfficialRate>>()).ToArray();
         tiers[4][1]=new() { [2]=new(5105,false), [4]=new(4829,true) };
-        stats.SetOfficial(new(new(2026,11,1),tiers),loading:false);
-        var scope=(TextBlock)stats.FindName("OfficialScope");
+        var chart=new OfficialMatchups(new(2026,11,1),tiers);
+        stats.SetOfficial(chart,loading:false);
+        var reference=(MatchupReference)stats.FindName("Reference");
+        var officialLink=(Button)reference.FindName("OfficialLink");
+        var officialLinkIcon=(System.Windows.Shapes.Path)reference.FindName("OfficialLinkIcon");
+        Uri? requestedPage=null;
+        stats.OfficialPageRequested+=page=>requestedPage=page;
+        var monthLabel=(TextBlock)reference.FindName("MonthLabel");
+        var tierLabel=(TextBlock)reference.FindName("TierLabel");
+        var officialHeader=(Button)stats.FindName("ByOfficial");
         string Official(int row) => (string)rivals.Items[row].GetType().GetProperty("OfficialText")!.GetValue(rivals.Items[row])!;
         string Difference(int row) => (string)rivals.Items[row].GetType().GetProperty("DifferenceText")!.GetValue(rivals.Items[row])!;
-        Check(scope.Text.Contains("Gold") && scope.Text.Contains("2026-11") && Official(0)==$"{51.05:F2}%" &&
+        Check(tierLabel.Text=="Gold" && monthLabel.Text=="2026-11" && Official(0)==$"{51.05:F2}%" &&
             Official(1)=="—" && Official(2)==$"{48.29:F2}%*", "Official cells use the selected fighter's league and retain sample warnings");
         Check(Difference(0)==$"-{26.05:F2}%" && Difference(1)=="—" && Difference(2)==$"+{1.71:F2}%",
             "Differences subtract the benchmark from the personal win rate, retaining missing values");
+        tiers[7][1]=new() { [2]=new(5000,false) };
+        tiers[7][2]=new() { [4]=new(4910,false) };
+        var reset=(Button)reference.FindName("Reset");
+        reference.Select(null,8);
+        Check(tierLabel.Text=="Master" && Equals(officialHeader.Content,Strings.StatsOfficialRate) &&
+            Official(0)==$"{50:F2}%" && Difference(0)==$"-{25:F2}%" && reset.Visibility==Visibility.Visible,
+            "A manual rank changes the comparison and keeps the reference header");
+        fighters.SelectedIndex=2;
+        Check(tierLabel.Text=="Master" && Official(0)==$"{49.10:F2}%","A manual rank follows the selection to an unranked fighter");
+        fighters.SelectedIndex=0;
+        Check(reference.Visibility==Visibility.Collapsed,"An aggregate has no matchup reference picker");
+        fighters.SelectedIndex=1;
+        DateOnly? requestedMonth=null;
+        stats.OfficialRequested+=(month,_)=>requestedMonth=month;
+        reference.Select(OfficialMatchups.FirstMonth,reference.Tier);
+        Check(requestedMonth==OfficialMatchups.FirstMonth && monthLabel.Text=="2023-06" && tierLabel.Text=="Master" &&
+            Official(0)=="—" && Difference(0)=="—", "Switching months keeps the tier and clears stale cells");
+        var olderTiers=Enumerable.Range(1,8).Select(_=>new Dictionary<int,Dictionary<int,OfficialRate>>()).ToArray();
+        olderTiers[7][1]=new() { [2]=new(4782,false) };
+        stats.SetOfficial(new(OfficialMatchups.FirstMonth,olderTiers),loading:false);
+        Check(Official(0)==$"{47.82:F2}%" && Difference(0)==$"-{22.82:F2}%" && Order().SequenceEqual([2,3,4]),
+            "A historical month updates the reference and difference while preserving personal results");
+        ((Button)reference.FindName("AutoTier")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(reference.Month==OfficialMatchups.FirstMonth && tierLabel.Text=="Gold" && Equals(officialHeader.Content,Strings.StatsOfficialRate),
+            "Rank can return to auto without changing the selected month");
+        reference.Select(reference.Month,8);
+        reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        stats.SetOfficial(chart,loading:false);
+        Check(requestedMonth==null && reference.Month==null && reference.Tier==null && reset.Visibility==Visibility.Collapsed &&
+            tierLabel.Text=="Gold" && Official(0)==$"{51.05:F2}%","Reset restores automatic month and fighter rank");
         Sort("ByDifference","↓",4,2,3);
         Sort("ByDifference","↑",2,4,3);
         Sort("ByOfficial","↓",2,4,3);
@@ -77,15 +119,28 @@ internal static class LocalizationChecks
         Sort("ByMatches","↓",2,3,4);
         Sort("ByRate","↓",3,4,2);
         Sort("ByRate","↑",2,4,3);
-        Check(seasons.Items.Count==3 && Equals(seasons.SelectedValue,14),"Stats uses the available seasons including ACT zero");
+        Check(seasons.Items.Count==4 && seasons.SelectedIndex==1 && Equals(seasons.SelectedValue,14),
+            "The cumulative option precedes the current default ACT and all older ACTs including zero");
         var previous=DateTimeOffset.UtcNow.AddDays(-1);
         archive.Profiles.SaveMatchups(new(owner,13,previous,new(253,"",5,2),[new(1,"Raw",5,2)],
             new() { [1]=[new(2,"Opponent",5,2)] }));
         int requests=0;
         TaskCompletionSource<SeasonMatchups?>? pendingFilter=null;
         stats.MatchupsRequested+=(_,_)=>{requests++;return pendingFilter?.Task ?? Task.FromResult<SeasonMatchups?>(null);};
+        var cumulative=new SeasonMatchups(owner,SeasonMatchups.AllSeasons,previous,new(253,"",100,61),[new(1,"Raw",100,61)],
+            new() { [1]=[new(4,"Opponent",100,61)] });
+        archive.Profiles.SaveMatchups(cumulative);
+        archive.Profiles.SaveMatchups(cumulative with {Mode=MatchupMode.Ranked, Rivals=new(){[1]=[new(3,"Opponent",40,23)]}});
+        seasons.SelectedIndex=0;
+        Check(Equals(seasons.SelectedValue,-1) && stats.FilteredMatchups?.Overall.Matches==100 &&
+            Order().SequenceEqual([4]) && requests==0, "The first entry loads the all-season matrix");
+        modes.SelectedValue=MatchupMode.Ranked;
+        stats.Reload(archive);
+        Check(seasons.SelectedIndex==0 && stats.FilteredMatchups is {Act:-1,Mode:MatchupMode.Ranked} &&
+            Order().SequenceEqual([3]) && requests==0,"Cumulative matchups keep the selected mode across reloads");
+        modes.SelectedValue=MatchupMode.All;
         seasons.SelectedValue=13;
-        Check(scope.Text=="" && Official(0)=="—" && Difference(0)=="—","An earlier ACT cannot borrow the current fighter rank");
+        Check(tierLabel.Text==Strings.StatsSelectTier && Official(0)=="—" && Difference(0)=="—","An earlier ACT cannot borrow the current fighter rank");
         Check(stats.FilteredMatchups?.Act==13 && stats.FetchedAt==previous && rivals.Items.Count==1 && requests==0,
             "Selecting a cached season switches the matrix without a request");
         seasons.SelectedValue=0;
@@ -98,7 +153,7 @@ internal static class LocalizationChecks
         archive.Profiles.SaveMatchups(ranked);
         archive.Profiles.SaveMatchups(ranked with {Act=13,Rivals=new() { [1]=[new(4,"Opponent",10,3)] }});
         modes.SelectedValue=MatchupMode.Ranked;
-        Check(scope.Text.Contains("Gold"),"Current ranked matches retain the official comparison");
+        Check(tierLabel.Text=="Gold","Current ranked matches retain the official comparison");
         Check(stats.FilteredMatchups is {Act:14,Mode:MatchupMode.Ranked} && Order().SequenceEqual([3]) && requests==1,
             "The current ACT can display just ranked matches");
         seasons.SelectedValue=13;
@@ -180,6 +235,19 @@ internal static class LocalizationChecks
                 Check(history.Selected!.Character==character && ((HistoryView.CharacterChoice)((ComboBox)history.FindName("CharacterFilter")).SelectedItem).Name==character,"Rows and character filters share the official ID-based name mapping");
                 Check(((CharacterCard)((ListBox)scores.FindName("CharacterList")).SelectedItem).Name==character && requested==0,"Score cards localize without any data request");
                 stats.Reload(archive);
+                Check(Equals(seasons.Items[0].GetType().GetProperty("Label")!.GetValue(seasons.Items[0]),Strings.StatsAllSeasons),
+                    $"The first season filter is localized in {culture}");
+                var prefix=culture switch { "zh-Hans"=>"zh-hans/", "zh-Hant"=>"zh-hant/", "ja"=>"ja-jp/", _=>"" };
+                requestedPage=null;
+                officialLink.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(requestedPage?.AbsoluteUri==$"https://www.streetfighter.com/6/buckler/{prefix}stats/dia",
+                    $"The CFN link targets the localized chart in {culture} ({requestedPage})");
+                Check(AutomationProperties.GetName(officialLink)==Strings.StatsOpenOfficial,
+                    $"The CFN link has an accessible name in {culture}");
+                Check(reference.Month==null && reference.Tier==null,"Opening CFN preserves the automatic filters");
+                Check(Equals(officialHeader.Content,Strings.StatsOfficialRate) &&
+                    Equals(((Button)reference.FindName("Reset")).ToolTip,Strings.StatsResetReference),
+                    $"The reference header and picker labels update in {culture}");
                 Check(((TextBlock)stats.FindName("RivalTitle")).Text==Localization.Format(Strings.StatsVs,character) &&
                     Order().SequenceEqual([2,4,3]),$"Stats preserves the character and sorting in {culture}");
                 foreach(var section in new[] {1,2,0})
@@ -189,6 +257,9 @@ internal static class LocalizationChecks
                     Check(stats.DesiredSize.Width<=1072 && stats.DesiredSize.Height<=630,"Stats fits the minimum viewport in "+culture);
                     if(section==0)
                     {
+                        Check(officialLink.Foreground==stats.FindResource("Ink") && officialLinkIcon.Stroke==officialLink.Foreground &&
+                            officialLinkIcon.Data!=null && officialLinkIcon.IsDescendantOf(officialLink),
+                            $"The CFN link and its external icon share the primary text color and click target in {culture}");
                         var firstRow=rivals.ItemContainerGenerator.ContainerFromIndex(0);
                         var rates=Descendants<TextBlock>(firstRow).Where(t=>t.Text==$"{25:F2}%").ToArray();
                         Check(rates.Length==1 && rates[0].Parent is Grid bar && bar.ActualWidth>rates[0].ActualWidth &&
@@ -201,16 +272,33 @@ internal static class LocalizationChecks
                         TextBlock Label(string button) => Descendants<TextBlock>((Button)stats.FindName(button)).Single(t=>t.Name=="SortLabel");
                         var leftHeaders=Descendants<TextBlock>((Border)stats.FindName("FighterHeaderHost")).ToArray();
                         var fighter=Descendants<TextBlock>(fighters.ItemContainerGenerator.ContainerFromIndex(1)).ToArray();
-                        Check(Math.Abs(X(leftHeaders[0])-X(fighter.First(t=>t.Text==character)))<1 &&
-                            Math.Abs(X(leftHeaders[1],1)-X(fighter.First(t=>t.Text==$"{45:F2}%"),1))<1,
-                            "Fighter headers match the name and win rate in "+culture);
+                        var rankRuns=fighter.SelectMany(t=>t.Inlines.OfType<System.Windows.Documents.Run>()).ToArray();
+                        Check(rankRuns.Any(r=>r.Text=="Gold IV" && r.Foreground==stats.FindResource("RankGold")) &&
+                            rankRuns.Any(r=>r.Text.Contains(" LP") && r.Foreground==stats.FindResource("Ink3")),
+                            "Only the fighter rank uses the history rank color in "+culture);
+                        IEnumerable<string> VisibleLabels(int index) => Descendants<TextBlock>(fighters.ItemContainerGenerator.ContainerFromIndex(index))
+                            .Where(t=>t.Visibility==Visibility.Visible)
+                            .Select(t=>string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r=>r.Text)));
+                        Check(VisibleLabels(2).Contains(ScoreDisplay.NewChallenger) && !VisibleLabels(0).Contains(ScoreDisplay.NewChallenger),
+                            "Only individual fighters without a rank show New Challenger without scores in "+culture);
+                        bool Centered(TextBlock header, TextBlock cell) => cell.TextAlignment==TextAlignment.Center &&
+                            Math.Abs(X(header,.5)-X(cell,.5))<1;
+                        Check(leftHeaders.All(t=>t.TextAlignment==TextAlignment.Center) &&
+                            Centered(leftHeaders[0],fighter.First(t=>t.Text==character)) &&
+                            Centered(leftHeaders[0],fighter.First(t=>t.Text==Localization.Format(Strings.MatchCount,"20"))) &&
+                            Centered(leftHeaders[1],fighter.First(t=>t.Text==$"{45:F2}%")) &&
+                            Centered(leftHeaders[1],fighter.First(t=>t.Inlines.OfType<System.Windows.Documents.Run>().Any(r=>r.Text=="Gold IV"))),
+                            "Fighter names, counts, rates and ranks center under their headers in "+culture);
                         var cells=Descendants<TextBlock>(firstRow).ToArray();
-                        var rivalHeader=Descendants<TextBlock>((Border)stats.FindName("RivalHeaderHost")).Single(t=>t.Parent is DockPanel);
-                        Check(Math.Abs(X(rivalHeader)-X(cells.First(t=>t.TextTrimming==TextTrimming.CharacterEllipsis)))<1,
-                            "Rival header starts at the character name in "+culture);
+                        var rivalHeader=Descendants<TextBlock>((Border)stats.FindName("RivalHeaderHost")).Single(t=>t.Parent is RivalTableGrid);
+                        var opponentName=cells.First(t=>t.TextTrimming==TextTrimming.CharacterEllipsis);
+                        var opponentPortrait=Descendants<ContentControl>(firstRow).Single(t=>t.Parent is RivalTableGrid);
+                        Check(rivalHeader.TextAlignment==TextAlignment.Left && opponentName.TextAlignment==TextAlignment.Left &&
+                            Math.Abs(X(rivalHeader)-X(opponentName))<1 && Math.Abs(X(opponentName)-X(opponentPortrait,1)-8)<1,
+                            "Opponent names stay next to their portrait and align with the header in "+culture);
                         foreach(var (column,value) in new[]{("ByMatches","12"),("ByOfficial",Official(0)),("ByDifference",Difference(0))})
-                            Check(Math.Abs(X(Label(column),1)-X(cells.Single(t=>t.Text==value),1))<1,
-                                $"{column} header aligns to its value in {culture}");
+                            Check(Centered(Label(column),cells.Single(t=>t.Text==value)),
+                                $"{column} header centers over its value in {culture}");
                         var center=X(rates[0],.5);
                         Check(Math.Abs(X(Label("ByRate"),.5)-center)<1,"Win rate label is centered over the bar in "+culture);
                         Sort("ByMatches","↓",2,3,4);
@@ -312,7 +400,7 @@ internal static class LocalizationChecks
                 }
             }
         }
-        finally {LocalizationWpf.Apply("zh");}
+        finally {statsHost.Close();LocalizationWpf.Apply("zh");}
         return count;
     }
     private static IEnumerable<T> Descendants<T>(DependencyObject parent) where T:DependencyObject

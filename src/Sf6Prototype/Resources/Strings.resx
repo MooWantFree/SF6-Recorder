@@ -1445,16 +1445,26 @@ Local match records and saved passwords will be kept. To clear passwords, go to 
   <data name="StatsDescending" xml:space="preserve"><value>Descending</value></data>
   <data name="StatsRecent" xml:space="preserve"><value>Trends (past 100 battles)</value></data>
   <data name="StatsCareer" xml:space="preserve"><value>All ACTs</value></data>
+  <data name="StatsAllSeasons" xml:space="preserve"><value>All seasons</value></data>
   <data name="StatsEmpty" xml:space="preserve"><value>Player stats are unavailable.</value></data>
   <data name="StatsRetry" xml:space="preserve"><value>Retry</value></data>
   <data name="StatsGames" xml:space="preserve"><value>Matches</value></data>
   <data name="StatsRate" xml:space="preserve"><value>Win rate</value></data>
-  <data name="StatsOfficialRate" xml:space="preserve"><value>Rank win rate</value></data>
+  <data name="StatsOfficialRate" xml:space="preserve"><value>Ref. win rate</value></data>
+  <data name="StatsOpenOfficial" xml:space="preserve"><value>Open matchup win rates on the CFN website</value></data>
   <data name="StatsDifference" xml:space="preserve"><value>Difference</value></data>
-  <data name="StatsDifferenceHint" xml:space="preserve"><value>Personal win rate minus the same-rank win rate, in percentage points.</value></data>
-  <data name="StatsOfficialHint" xml:space="preserve"><value>Monthly ranked win rate for this matchup at the selected fighter’s current rank, combining Classic and Modern controls.</value></data>
-  <data name="StatsOfficialScope" xml:space="preserve"><value>Select a ranked fighter in the current season and choose All modes or Ranked.</value></data>
-  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>CFN stats unavailable</value></data>
+  <data name="StatsReferenceMonth" xml:space="preserve"><value>Reference month</value></data>
+  <data name="StatsReferenceTier" xml:space="preserve"><value>Reference rank</value></data>
+  <data name="StatsSelectTier" xml:space="preserve"><value>Select rank</value></data>
+  <data name="StatsLatestMonth" xml:space="preserve"><value>Auto (latest month)</value></data>
+  <data name="StatsFollowFighter" xml:space="preserve"><value>Auto (fighter rank)</value></data>
+  <data name="StatsResetReference" xml:space="preserve"><value>Reset month and rank to automatic</value></data>
+  <data name="StatsPreviousYear" xml:space="preserve"><value>Previous year</value></data>
+  <data name="StatsNextYear" xml:space="preserve"><value>Next year</value></data>
+  <data name="StatsDifferenceHint" xml:space="preserve"><value>Personal win rate minus the reference win rate, in percentage points.</value></data>
+  <data name="StatsOfficialHint" xml:space="preserve"><value>CFN ranked win rate for this matchup in the selected month and rank, combining Classic and Modern controls.</value></data>
+  <data name="StatsOfficialScope" xml:space="preserve"><value>Select a fighter. If no rank is available, choose a reference rank manually.</value></data>
+  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>CFN stats unavailable. Click to retry.</value></data>
   <data name="StatsSmallSample" xml:space="preserve"><value>* Few matches. Interpret with care.</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>Characters played</value></data>
   <data name="StatsVs" xml:space="preserve"><value>{0} matchups</value></data>

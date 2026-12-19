@@ -78,6 +78,7 @@ internal static class BucklerClientChecks
         vault.Save(b);
         var selected = vault.Save(a);
         var requestedModes = new List<int>();
+        var requestedActs = new List<int>();
         using (var history = new BucklerClient(settings, selected, vault, _ => new ReplyHandler(async request =>
         {
             Check(request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath ==
@@ -85,7 +86,8 @@ internal static class BucklerClientChecks
             using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
             var body = payload.RootElement;
             requestedModes.Add(body.GetProperty("targetModeId").GetInt32());
-            Check(body.GetProperty("targetShortId").GetInt64()==1234567890 && body.GetProperty("targetSeasonId").GetInt32()==0 &&
+            requestedActs.Add(body.GetProperty("targetSeasonId").GetInt32());
+            Check(body.GetProperty("targetShortId").GetInt64()==1234567890 &&
                 body.GetProperty("lang").GetString()=="zh-hans", "The request includes the player and selected ACT");
             return Ok("{\"response\":{\"character_win_rates_by_rival_character\":[]}}");
         }), gate))
@@ -98,6 +100,11 @@ internal static class BucklerClientChecks
             Check(requestedModes.SequenceEqual([1,2,3,4,5]) && history.Requests==5,"Each matchup filter uses its official mode ID");
             try { await history.FetchMatchupsAsync(a.AccountId,0,(MatchupMode)6,CancellationToken.None); throw new Exception("Bad mode accepted"); }
             catch (ArgumentOutOfRangeException) { Check(history.Requests==5,"Invalid modes do not send requests"); }
+            var career = await history.FetchMatchupsAsync(a.AccountId, SeasonMatchups.AllSeasons, MatchupMode.Ranked, CancellationToken.None);
+            Check(requestedActs.SequenceEqual([0,0,0,0,0,-1]) && requestedModes.Last()==2 &&
+                career is { Act: -1, Mode: MatchupMode.Ranked }, "Career totals use CFN's all-season filter and preserve the mode");
+            try { await history.FetchMatchupsAsync(a.AccountId,-2,MatchupMode.All,CancellationToken.None); throw new Exception("Invalid ACT accepted"); }
+            catch (ArgumentException) { Check(history.Requests==6,"Other negative ACT values are rejected before sending"); }
         }
         var idle = new BucklerClient(settings, selected, vault);
         vault.Activate(b.AccountId);

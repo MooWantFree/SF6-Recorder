@@ -1445,16 +1445,26 @@
   <data name="StatsDescending" xml:space="preserve"><value>降冪</value></data>
   <data name="StatsRecent" xml:space="preserve"><value>趨勢（最近100場戰鬥）</value></data>
   <data name="StatsCareer" xml:space="preserve"><value>全部 ACT</value></data>
+  <data name="StatsAllSeasons" xml:space="preserve"><value>累計</value></data>
   <data name="StatsEmpty" xml:space="preserve"><value>暫時無法載入此玩家的數據</value></data>
   <data name="StatsRetry" xml:space="preserve"><value>重試</value></data>
   <data name="StatsGames" xml:space="preserve"><value>對戰場次</value></data>
   <data name="StatsRate" xml:space="preserve"><value>勝率</value></data>
-  <data name="StatsOfficialRate" xml:space="preserve"><value>同段位勝率</value></data>
+  <data name="StatsOfficialRate" xml:space="preserve"><value>參考勝率</value></data>
+  <data name="StatsOpenOfficial" xml:space="preserve"><value>在 CFN 官網查看對戰勝率</value></data>
   <data name="StatsDifference" xml:space="preserve"><value>差值</value></data>
-  <data name="StatsDifferenceHint" xml:space="preserve"><value>個人勝率減去同段位勝率，單位為百分點。</value></data>
-  <data name="StatsOfficialHint" xml:space="preserve"><value>該角色目前大段位下，對戰各角色的每月排位賽勝率，合併經典與現代操作。</value></data>
-  <data name="StatsOfficialScope" xml:space="preserve"><value>請選擇本賽季有段位的單一角色，模式選全模式或排位賽。</value></data>
-  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>官網資料暫時無法使用</value></data>
+  <data name="StatsReferenceMonth" xml:space="preserve"><value>參考月份</value></data>
+  <data name="StatsReferenceTier" xml:space="preserve"><value>參考段位</value></data>
+  <data name="StatsSelectTier" xml:space="preserve"><value>選擇段位</value></data>
+  <data name="StatsLatestMonth" xml:space="preserve"><value>自動（最新月份）</value></data>
+  <data name="StatsFollowFighter" xml:space="preserve"><value>自動（跟隨角色）</value></data>
+  <data name="StatsResetReference" xml:space="preserve"><value>月份和段位恢復自動</value></data>
+  <data name="StatsPreviousYear" xml:space="preserve"><value>上一年</value></data>
+  <data name="StatsNextYear" xml:space="preserve"><value>下一年</value></data>
+  <data name="StatsDifferenceHint" xml:space="preserve"><value>個人勝率減去參考勝率，單位為百分點。</value></data>
+  <data name="StatsOfficialHint" xml:space="preserve"><value>所選月份及段位的官網排位賽對戰勝率，合併經典與現代操作。</value></data>
+  <data name="StatsOfficialScope" xml:space="preserve"><value>請選擇單一角色。沒有段位時，可手動選擇參考段位。</value></data>
+  <data name="StatsOfficialUnavailable" xml:space="preserve"><value>官網資料暫時無法使用，點擊重試</value></data>
   <data name="StatsSmallSample" xml:space="preserve"><value>* 對戰場次較少，僅供參考。</value></data>
   <data name="StatsUsed" xml:space="preserve"><value>使用角色數</value></data>
   <data name="StatsVs" xml:space="preserve"><value>{0} 的對局</value></data>

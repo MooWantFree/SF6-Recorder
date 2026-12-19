@@ -9,10 +9,16 @@ public static class RankAssets
     public static ImageSource? Image(CharacterRank rank)
     {
         if(rank.BadgeId is not { } id) return null;
+        return Badge(id);
+    }
+    public static ImageSource? TierImage(int tier) => Badge(1 + (tier - 1) * 5);
+    private static ImageSource? Badge(int id)
+    {
         if(Images.TryGetValue(id,out var cached)) return cached;
         try
         {
-            var image=new BitmapImage(new Uri($"pack://application:,,,/Assets/Ranks/rank{id}_s.png",UriKind.Absolute));
+            var assembly = Uri.EscapeDataString(typeof(RankAssets).Assembly.GetName().Name!);
+            var image=new BitmapImage(new Uri($"pack://application:,,,/{assembly};component/Assets/Ranks/rank{id}_s.png",UriKind.Absolute));
             image.Freeze(); return Images[id]=image;
         }
         catch(Exception ex) when(ex is System.IO.IOException or NotSupportedException) { return Images[id]=null; }
