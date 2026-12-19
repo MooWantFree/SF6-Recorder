@@ -14,6 +14,7 @@ public interface IProfileSource
 public sealed class ProfileCache(string directory)
 {
     public CharacterNames Names { get; } = new(directory);
+    public RankHistoryCache RankHistory { get; } = new(directory);
     public string DirectoryPath => Path.Combine(directory, "Images");
     public List<CharacterAsset> Characters { get; private set; } = Read<List<CharacterAsset>>(Path.Combine(directory, "characters.json")) ?? [];
     private static T? Read<T>(string path) { try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : default; } catch (JsonException) { return default; } }

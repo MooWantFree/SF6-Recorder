@@ -78,8 +78,7 @@ public partial class MainWindow
         {
             if (App.Capture || !_navigation.Current.IsValid) return Task.CompletedTask;
             if (intent == PlayerLoadIntent.Initial)
-                return Stats.FetchedAt != null ? Task.CompletedTask :
-                    _sync.RunAsync(new(SyncOperation.LoadStats, Quiet:true), RefreshStatsAsync);
+                return Stats.FetchedAt != null ? Stats.RefreshStaleAsync() : LoadCurrentStatsAsync();
             if (intent != PlayerLoadIntent.Refresh) return Task.CompletedTask;
             return Stats.FilteredMatchups is { } selection ? Stats.SelectMatchupsAsync(selection.Act, selection.Mode, refresh:true)
                 : _sync.RunAsync(new(SyncOperation.ManualRefresh), RefreshStatsAsync);
@@ -97,6 +96,12 @@ public partial class MainWindow
         var operation = request.Reset ? SyncOperation.ManualRefresh : SyncOperation.LoadHistory;
         return _sync.RunAsync(new(operation, Quiet:!request.Reset && page != RefreshPage.Scores),
             context => LoadPagesAsync(request, pager, route, context));
+    }
+
+    private Task LoadCurrentStatsAsync()
+    {
+        if (_busy || !_ready || _exitRequested || App.Capture || PageTabs.SelectedIndex != 2) return Task.CompletedTask;
+        return _sync.RunAsync(new(SyncOperation.LoadStats, Quiet:true), RefreshStatsAsync);
     }
 
     private Task<SeasonMatchups?> LoadMatchupsAsync(int act, MatchupMode mode)

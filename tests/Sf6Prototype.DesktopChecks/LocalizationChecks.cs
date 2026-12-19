@@ -401,6 +401,37 @@ internal static class LocalizationChecks
             }
         }
         finally {statsHost.Close();LocalizationWpf.Apply("zh");}
+        var lazy=new StatsView();
+        lazy.Reload(archive);
+        var currentRequests=0;
+        var filteredRequests=0;
+        lazy.CurrentStatsRequested+=()=>{currentRequests++;return Task.CompletedTask;};
+        var pending=new TaskCompletionSource<SeasonMatchups?>();
+        lazy.MatchupsRequested+=(act,mode)=>{filteredRequests++;return pending.Task;};
+        store.SavePage([battle with {ReplayId="NEW-RANK",PlayedAt=DateTimeOffset.UtcNow.ToUnixTimeSeconds()}]);
+        lazy.Reload(archive);
+        Check(currentRequests==0 && filteredRequests==0,"Reloading saved battles does not prefetch any statistics");
+        var loading=lazy.SelectMatchupsAsync(SeasonMatchups.AllSeasons,MatchupMode.All);
+        Check(!loading.IsCompleted && filteredRequests==1 && lazy.FilteredMatchups?.Overall.Matches==100 &&
+            ((UIElement)lazy.FindName("Matchups")).Visibility==Visibility.Visible,
+            "A stale cumulative selection is immediately readable while its refresh runs");
+        pending.SetResult(null);
+        lazy.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
+        Check(loading.IsCompletedSuccessfully && lazy.FilteredMatchups?.Overall.Matches==100,
+            "A failed lazy refresh retains the last good selection");
+        pending=new();
+        var retry=lazy.RefreshStaleAsync();
+        var updated=cumulative with { FetchedAt=DateTimeOffset.UtcNow, Overall=new(253,"",101,62) };
+        archive.Profiles.SaveMatchups(updated);
+        pending.SetResult(updated);
+        lazy.Dispatcher.Invoke(()=>{},DispatcherPriority.ContextIdle);
+        Check(retry.IsCompletedSuccessfully && lazy.FilteredMatchups?.Overall.Matches==101 &&
+            lazy.RefreshStaleAsync().IsCompletedSuccessfully && filteredRequests==2,
+            "Reopening retries a stale result and a successful response ends automatic retries");
+        Check(lazy.SelectMatchupsAsync(13,MatchupMode.All).IsCompletedSuccessfully && filteredRequests==2,
+            "A completed ACT stays cached after a recent match");
+        Check(lazy.SelectMatchupsAsync(14,MatchupMode.All).IsCompletedSuccessfully && currentRequests==1,
+            "Returning to the current all-mode selection refreshes the main play snapshot only when needed");
         return count;
     }
     private static IEnumerable<T> Descendants<T>(DependencyObject parent) where T:DependencyObject

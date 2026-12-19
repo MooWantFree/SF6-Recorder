@@ -25,6 +25,7 @@ public partial class StatsView : UserControl
     public event Action<Uri>? OfficialPageRequested;
     private sealed record Choice<T>(T Id, string Label);
     public event Func<int,MatchupMode,Task<SeasonMatchups?>>? MatchupsRequested;
+    public event Func<Task>? CurrentStatsRequested;
     public event Action? ScopeChanged;
     public event Action? RetryRequested;
     public SeasonMatchups? FilteredMatchups => Sections.SelectedIndex == 0 ? _filtered : null;
@@ -176,9 +177,20 @@ public partial class StatsView : UserControl
         await SelectMatchupsAsync(act, mode);
     }
 
+    // Check only the visible selection. The cache stays readable until its replacement succeeds.
+    public Task RefreshStaleAsync()
+    {
+        if (App.Capture || _busy || _pendingFilter != null || _stats is not { } stats) return Task.CompletedTask;
+        var selection = FilteredMatchups;
+        if (!_archive.Store.MatchupsNeedRefresh(selection ?? stats.Current, stats.Act)) return Task.CompletedTask;
+        return selection == null ? CurrentStatsRequested?.Invoke() ?? Task.CompletedTask :
+            SelectMatchupsAsync(selection.Act, selection.Mode, refresh:true);
+    }
+
     public async Task SelectMatchupsAsync(int act, MatchupMode mode, bool refresh = false)
     {
         if (_pendingFilter != null || _stats is not { } stats || !stats.MatchupSeasons.Contains(act)) return;
+        var fromCache = !refresh;
         try
         {
             if (act == stats.Act && mode == MatchupMode.All) _filtered = null;
@@ -187,6 +199,7 @@ public partial class StatsView : UserControl
                 var data = refresh ? null : _archive.Profiles.Matchups(stats.Owner, act, mode);
                 if (data == null && MatchupsRequested != null && !App.Capture)
                 {
+                    fromCache = false;
                     // An explicit refresh keeps the current result readable. Only a new filter needs placeholders.
                     if (!refresh)
                     {
@@ -210,6 +223,7 @@ public partial class StatsView : UserControl
             try { RestoreFilters(); }
             finally { _bindingFilters = false; }
         }
+        if (fromCache) await RefreshStaleAsync();
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -275,12 +289,13 @@ public partial class StatsView : UserControl
         return new(record, name, all ? null : _archive.Image(record.Id, record.Name), rank, (Brush)FindResource(color), official);
     }
 
-    private void SectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void SectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsInitialized) return;
         UpdateVisibility();
         DisplaySection();
         if (_stats != null) ScopeChanged?.Invoke();
+        if (Sections.SelectedIndex == 0) await RefreshStaleAsync();
     }
     private CharacterRank? CurrentRank(int fighter) =>
         fighter != PlayStats.All && _stats != null && (_filtered == null || (_filtered.Act == _stats.Act && _filtered.Mode is MatchupMode.All or MatchupMode.Ranked))

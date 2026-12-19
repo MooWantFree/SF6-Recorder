@@ -47,6 +47,35 @@ internal static class PlayStatsChecks
         oldData.Remove("Mode");
         File.WriteAllText(oldPath,oldData.ToJsonString());
         Check(cache.Matchups(id,13)?.Mode==MatchupMode.All,"Existing all-mode caches remain readable");
+        var dbPath=Path.Combine(dir,"freshness.sqlite");
+        var store=new BattleStore(dbPath);
+        var since=when.AddHours(-1);
+        var active=historical with {Act=14,FetchedAt=since};
+        var career=active with {Act=SeasonMatchups.AllSeasons};
+        var match=new Battle {OwnerId=id,ReplayId="a",Category="rank",PlayedAt=since.ToUnixTimeSeconds()+60};
+        store.SavePage([match with {OwnerId="9999999999"},match with {ReplayId="old",PlayedAt=since.ToUnixTimeSeconds()-3600}]);
+        Check(!store.MatchupsNeedRefresh(active,14) && !store.MatchupsNeedRefresh(career,14),
+            "Another player and older-page backfill cannot invalidate cached matchups");
+        store.SavePage([match]);
+        var restarted=new BattleStore(dbPath);
+        Check(restarted.MatchupsNeedRefresh(active,14) && restarted.MatchupsNeedRefresh(career,14) &&
+            restarted.MatchupsNeedRefresh(career with {Mode=MatchupMode.Ranked},14) &&
+            !restarted.MatchupsNeedRefresh(active with {Mode=MatchupMode.Casual},14) &&
+            !restarted.MatchupsNeedRefresh(active with {Act=13},14),
+            "New rankings invalidate only current and cumulative results for all modes and ranked across restarts");
+        var after=DateTimeOffset.UtcNow;
+        store.SavePage([match with {OpponentLeagueRank=12}]);
+        Check(!store.MatchupsNeedRefresh(active with {FetchedAt=after},14),
+            "Duplicate and metadata-only updates do not invalidate refreshed results");
+        foreach (var (mode,category) in new[] {(MatchupMode.Casual,"casual"),(MatchupMode.BattleHub,"hub"),(MatchupMode.CustomRoom,"custom")})
+        {
+            var scoped=active with {Mode=mode};
+            store.SavePage([match with {ReplayId=category+"-old",Category=category,Season=13}]);
+            Check(!store.MatchupsNeedRefresh(scoped,14) && store.MatchupsNeedRefresh(career with {Mode=mode},14),
+                "A known previous ACT affects only cumulative results for "+category);
+            store.SavePage([match with {ReplayId=category,Category=category,Season=14}]);
+            Check(store.MatchupsNeedRefresh(scoped,14),"Current ACT invalidation respects "+category);
+        }
         Check(historical.Overall is {Matches:6,Wins:3} && historical.Characters.Single() is {Id:1,Matches:6,Name:"Raw"}
             && historical.Rivals[253].Single().Id==2 && historical.Rivals[1].Length==1,
             "Historical summaries use the all-rivals cell exactly once");

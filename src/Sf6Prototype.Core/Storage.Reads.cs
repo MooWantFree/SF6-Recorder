@@ -72,6 +72,35 @@ public sealed partial class BattleStore
         while (reader.Read()) result.Add(JsonSerializer.Deserialize<Battle>(reader.GetString(0))!);
         return result;
     }
+    // The two timestamps distinguish new matches from backfilled history and re-read pages.
+    // Querying the archive also covers partial syncs and restarts without a separate dirty flag.
+    public bool HasNewBattles(string owner, DateTimeOffset fetchedAt, MatchupMode mode, int? currentAct = null)
+    {
+        var category = mode switch
+        {
+            MatchupMode.All => null, MatchupMode.Ranked => "rank", MatchupMode.Casual => "casual",
+            MatchupMode.CustomRoom => "custom", MatchupMode.BattleHub => "hub",
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
+        using var db = Open(); using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            SELECT EXISTS(SELECT 1 FROM battles b
+                WHERE b.owner_id=$owner AND b.played_at >= $played AND b.saved_at > $fetched
+                AND ($category IS NULL OR b.category=$category)
+                AND ($act IS NULL OR NOT EXISTS (
+                    SELECT 1 FROM score_snapshots s WHERE s.owner_id=b.owner_id AND s.replay_id=b.replay_id
+                    AND s.season < $act)))
+            """;
+        Add(cmd,"$owner",owner); Add(cmd,"$played",fetchedAt.ToUnixTimeSeconds());
+        Add(cmd,"$fetched",fetchedAt.ToUniversalTime().ToString("O"));
+        Add(cmd,"$category",category); Add(cmd,"$act",currentAct);
+        return Convert.ToInt32(cmd.ExecuteScalar())==1;
+    }
+
+    public bool MatchupsNeedRefresh(SeasonMatchups data, int currentAct) =>
+        (data.Act == currentAct || data.Act == SeasonMatchups.AllSeasons) &&
+        HasNewBattles(data.Owner, data.FetchedAt, data.Mode, data.Act == currentAct ? currentAct : null);
+
     public Battle? Detail(string owner, string replay)
     {
         using var db = Open(); using var cmd = db.CreateCommand();

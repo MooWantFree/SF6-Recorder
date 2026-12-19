@@ -72,6 +72,88 @@ public static class RankQueryChecks
         Check(source.Calls.Count==before,"Invalid filters never trigger requests");
         await session.GetAsync(new(0),token);
         Check(source.Calls.Last().Query==new RankQuery(0) && !new RankQuery(0).HighestLp,"Season zero remains a valid LP season, separate from all-time highest");
+
+        var directory=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,".local","checks",Guid.NewGuid().ToString("N"))).FullName;
+        var store=new BattleStore(Path.Combine(directory,"ranks.sqlite"));
+        var remote=new FakeSource();
+        RankQuerySession Reopen() => new(remote,owner,new ProfileCache(directory).RankHistory,store);
+        var first=Reopen();
+        await first.LoadProfileAsync(token);
+        var best=await first.GetAsync(new(-1),token);
+        var final=await first.GetAsync(new(11),token);
+        var finalPeak=await first.GetAsync(new(11,true),token);
+        await first.GetAsync(new(14,true),token);
+        remote.Response=_=>"{\"response\":{\"character_league_infos\":[]}}";
+        await first.GetAsync(new(0),token);
+        first.Clear();
+        var reopened=Reopen();
+        var restored=await reopened.LoadProfileAsync(token);
+        Check(restored.CurrentSeason==14 && restored.Characters.Single().Lp==25000 &&
+            (await reopened.GetAsync(new(-1),token)).FetchedAt==best.FetchedAt &&
+            (await reopened.GetAsync(new(11),token)).FetchedAt==final.FetchedAt &&
+            (await reopened.GetAsync(new(11,true),token)).FetchedAt==finalPeak.FetchedAt &&
+            (await reopened.GetAsync(new(0),token)).Characters.Count==0 && remote.ProfileCalls==1 && remote.Calls.Count==5,
+            "Profile, all-time LP, completed LP and peak MR, including empty results, survive a new window");
+        var isolated=new RankQuerySession(remote,"1234567890",new RankHistoryCache(directory));
+        await Fails<InvalidDataException>(()=>isolated.LoadProfileAsync(token),"A disk cache cannot substitute a different player");
+        await isolated.GetAsync(new(11),token);
+        Check(remote.Calls.Last().Owner=="1234567890","Persisted rank queries are scoped by player");
+        remote.Response=_=>SeasonJson.Replace("26000","27000");
+        await reopened.LoadProfileAsync(token,refresh:true);
+        var fresh=await reopened.GetAsync(new(11),token,refresh:true);
+        Check(fresh.Characters.Single().Lp==27000,"Refresh bypasses the disk and memory caches");
+        remote.Response=_=>throw new HttpRequestException("offline");
+        await Fails<HttpRequestException>(()=>reopened.GetAsync(new(11),token,refresh:true),"Failed manual refresh is reported");
+        var offline=Reopen();
+        await offline.LoadProfileAsync(token);
+        Check((await offline.GetAsync(new(11),token)).Characters.Single().Lp==27000 &&
+            (await offline.GetAsync(new(11,true),token)).Characters.Single().Lp==26000,
+            "Failed refresh leaves both the previous good result and the other query type intact");
+
+        // Learn a new current season. Previously active results must not become final by accident.
+        remote.Profile=ProfileJson.Replace("\"current_season_id\":14","\"current_season_id\":15");
+        remote.Response=_=>SeasonJson.Replace("1800","1900");
+        var next=Reopen();
+        await next.LoadProfileAsync(token,refresh:true);
+        before=remote.Calls.Count;
+        await next.GetAsync(new(11),token);
+        Check(remote.Calls.Count==before && (await next.GetAsync(new(14,true),token)).Characters.Single().Mr==1900 &&
+            remote.Calls.Count==before+1,"ACT rollover finalizes the old active snapshot once and leaves completed seasons alone");
+        var rankTime=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        store.SavePage([new Battle { OwnerId=owner,ReplayId="new-ranked",Category="rank",PlayedAt=rankTime }]);
+        var afterRank=Reopen();
+        var profileCalls=remote.ProfileCalls;
+        await afterRank.LoadProfileAsync(token);
+        before=remote.Calls.Count;
+        await afterRank.GetAsync(new(-1),token);
+        await afterRank.GetAsync(new(14,true),token);
+        Check(remote.ProfileCalls==profileCalls+1 && remote.Calls.Count==before+1 && remote.Calls.Last().Query.HighestLp,
+            "New ranked matches invalidate the profile and highest LP, not a completed peak MR snapshot");
+        File.WriteAllText(Path.Combine(directory,"RankHistory",owner,"act-11-lp.json"),"{");
+        var recovered=Reopen();
+        await recovered.LoadProfileAsync(token);
+        before=remote.Calls.Count;
+        await recovered.GetAsync(new(11),token);
+        Check(remote.Calls.Count==before+1,"Corrupt snapshots are replaced by a validated response");
+        var profilePath=Path.Combine(directory,"RankHistory",owner,"profile.json");
+        var stored=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(profilePath))!;
+        stored["FetchedAt"]=DateTimeOffset.UtcNow.AddDays(-2);
+        File.WriteAllText(profilePath,stored.ToJsonString());
+        remote.Unavailable=true;
+        var disconnected=Reopen();
+        profileCalls=remote.ProfileCalls;
+        before=remote.Calls.Count;
+        Check((await disconnected.LoadProfileAsync(token)).CurrentSeason==15 && remote.ProfileCalls==profileCalls+1 &&
+            (await disconnected.GetAsync(new(11,true),token)).Characters.Single().Mr==1800 && remote.Calls.Count==before,
+            "A stale profile is revalidated daily and previously saved historical rows remain accessible offline");
+        remote.Unavailable=false;
+        var reconnected=Reopen();
+        await reconnected.LoadProfileAsync(token);
+        Check(remote.ProfileCalls==profileCalls+2,"Offline fallback never advances the cache timestamp");
+        using var stop=new CancellationTokenSource();
+        remote.Response=_=>{stop.Cancel();return SeasonJson;};
+        await Fails<OperationCanceledException>(()=>reconnected.GetAsync(new(12),stop.Token),"Cancelled downloads must not persist");
+        Check(!File.Exists(Path.Combine(directory,"RankHistory",owner,"act-12-lp.json")),"Cancellation leaves no snapshot");
         return count;
     }
 
@@ -88,9 +170,11 @@ public static class RankQueryChecks
     {
         public List<(string Owner,RankQuery Query)> Calls { get; }=[];
         public int ProfileCalls { get; private set; }
+        public string Profile { get; set; }=ProfileJson;
+        public bool Unavailable { get; set; }
         public Func<RankQuery,string> Response { get; set; }=_=>SeasonJson;
         public Task<string> FetchPlayAsync(string owner,CancellationToken token)
-        { token.ThrowIfCancellationRequested(); ProfileCalls++; return Task.FromResult(ProfileJson); }
+        { token.ThrowIfCancellationRequested(); ProfileCalls++; if(Unavailable) throw new HttpRequestException("offline"); return Task.FromResult(Profile); }
         public Task<string> FetchSeasonRanksAsync(string owner,int season,bool peakMr,CancellationToken token)
         { token.ThrowIfCancellationRequested(); var query=new RankQuery(season,peakMr); Calls.Add((owner,query)); return Task.FromResult(Response(query)); }
     }

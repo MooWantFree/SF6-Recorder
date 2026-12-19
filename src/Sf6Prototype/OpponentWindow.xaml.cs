@@ -34,12 +34,12 @@ public partial class OpponentWindow : ChromeWindow
             if(resume && IsLoaded && _profile==null && !_busy && !_closing) _=LoadAsync();
         }
     }
-    public OpponentWindow(Window owner,string opponent,string name,ConnectionSettings settings,SavedSession session,CookieVault vault,ProfileCache portraits,Action<CharacterObservation>? observeCharacters=null)
+    public OpponentWindow(Window owner,string opponent,string name,ConnectionSettings settings,SavedSession session,CookieVault vault,ProfileCache portraits,Action<CharacterObservation>? observeCharacters=null,BattleStore? battles=null)
     {
         InitializeComponent();InitializeWindowChrome(WindowSurface,TitleBar,MaximizeButton);
         Owner=owner; _opponent=opponent; _signedInId=session.AccountId; _initialName=name; _client=new(settings,session,vault); _portraits=portraits;
         _client.CharacterObserver=observeCharacters;
-        _session=new(_client,opponent);
+        _session=new(_client,opponent,portraits.RankHistory,battles);
         PlayerName.Text=new PlayerIdentity(opponent,name).DisplayNameFor(_signedInId); Title=Localization.Format(Strings.PlayerRankHistory, PlayerName.Text); UidText.Text=$"UID {opponent}";
         Loaded+=async(_,_)=>await LoadAsync();
     }
@@ -67,7 +67,10 @@ public partial class OpponentWindow : ChromeWindow
     }
     private async Task LoadAsync(bool refresh=false)
     {
-        if(_busy || _suspended) return; SetBusy(true); Status.Text=""; _ranks=[]; RankGrid.ItemsSource=null; EmptyText.Visibility=Visibility.Collapsed;
+        if(_busy || _suspended) return;
+        SetBusy(true); Status.Text=""; EmptyText.Visibility=Visibility.Collapsed;
+        // A failed explicit refresh must not discard the visible result for this selection.
+        if(!refresh) { _ranks=[]; RankGrid.ItemsSource=null; }
         try
         {
             var season=(SeasonPicker.SelectedItem as SeasonChoice)?.Id ?? -1;
@@ -78,9 +81,9 @@ public partial class OpponentWindow : ChromeWindow
                 SetSeasons(season);
             }
             if(SeasonPicker.SelectedItem is not SeasonChoice choice) { EmptyText.Text=Strings.NoSeasonMr; EmptyText.Visibility=Visibility.Visible; return; }
-            var result=await _session.GetAsync(new(choice.Id,ModePicker.SelectedIndex==1),_cancel.Token);
+            var result=await _session.GetAsync(new(choice.Id,ModePicker.SelectedIndex==1),_cancel.Token,refresh);
             _ranks=result.Characters;
-            ShowRows(); Status.Text=Strings.UpdatedAtPrefix+result.FetchedAt.ToOffset(TimeSpan.FromHours(8)).ToString("HH:mm:ss");
+            ShowRows(); Status.Text=Strings.UpdatedAtPrefix+result.FetchedAt.ToOffset(TimeSpan.FromHours(8)).ToString("yyyy-MM-dd HH:mm");
         }
         catch(OperationCanceledException) when(_cancel.IsCancellationRequested) { }
         catch(LoginRequiredException) { Status.Text=Strings.SessionExpiredCloseWindow; }

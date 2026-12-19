@@ -115,6 +115,7 @@ public partial class MainWindow : ChromeWindow
         History.TagsChanged += ()=>ReloadLocal(preserveViewport:true,refreshImages:false);
         Scores.DataRequested += () => _ = EnsureScoreRangeAsync();
         Stats.MatchupsRequested += LoadMatchupsAsync;
+        Stats.CurrentStatsRequested += LoadCurrentStatsAsync;
         Stats.OfficialRequested += EnsureOfficialMatchups;
         Stats.OfficialPageRequested += page => App.OpenWebPage(page, Toast);
         Stats.RetryRequested += () => _ = EnsureCurrentViewAsync();
@@ -977,7 +978,7 @@ public partial class MainWindow : ChromeWindow
         if (session == null) { ShowNotice(Strings.SignInFirst, true, Strings.SignIn, () => _ = LoginAsync()); return; }
         var id = player.Id;
         if (_opponents.TryGetValue(id, out var open)) { open.Activate(); return; }
-        var window = new OpponentWindow(this, id, player.DisplayName, _settings, session, _vault, _profiles,ObserveCharacterNames) {Suspended=_busy};
+        var window = new OpponentWindow(this, id, player.DisplayName, _settings, session, _vault, _profiles,ObserveCharacterNames,_store) {Suspended=_busy};
         _opponents[id] = window; window.Closed += (_, _) => _opponents.Remove(id);
         window.Show();
     }
