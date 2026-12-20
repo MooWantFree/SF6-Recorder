@@ -35,21 +35,12 @@ public sealed class ScoreOverview : FrameworkElement
     }
     private double Center => X((_start+_end)/2d);
     public event Action<int,int>? RangeChanged;
-    internal event Action<double?>? SpeedChanged;
-    private double? _speed;
-    private void ShowSpeed(double? speed)
-    {
-        if(_speed==speed) return;
-        _speed=speed;
-        SpeedChanged?.Invoke(speed);
-    }
+    internal event Action<Point?,double>? DragFeedback;
     public ScoreOverview()
     {
         Focusable=true;
         FocusVisualStyle=null;
         IsKeyboardFocusedChanged+=(_,_)=>InvalidateVisual();
-        MouseEnter+=(_,_)=> { if(_drag==null) ShowSpeed(1); };
-        MouseLeave+=(_,_)=> { if(_drag==null) ShowSpeed(null); };
         IsVisibleChanged+=(_,_)=> { if(!IsVisible && IsMouseCaptured) ReleaseMouseCapture(); };
     }
     protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
@@ -143,7 +134,13 @@ public sealed class ScoreOverview : FrameworkElement
         if(x<=right+Grip+2 && x>right) return Part.End;
         return Part.Outside;
     }
-    private void BeginDrag(Point at) => _drag=new(Hit(at.X),at,_start,_end);
+    internal bool CanPanAt(Point at) => Hit(at.X)==Part.Window;
+    private void BeginDrag(Point at)
+    {
+        _drag=new(Hit(at.X),at,_start,_end);
+        if(_drag.Part==Part.Window) Track(at,Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        else DragFeedback?.Invoke(null,0);
+    }
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
@@ -182,8 +179,11 @@ public sealed class ScoreOverview : FrameworkElement
         // Allow a little vertical jitter, then increase the distance per match
         // smoothly. Even very dense histories reach single-match precision.
         var lift=Math.Clamp((drag.Origin.Y-at.Y-6)/80,0,3);
-        var step=(fine ? Math.Max(FineStep,Scale*2) : Scale)+Math.Max(FineStep,Scale)*lift*lift;
-        ShowSpeed(Scale/step);
+        var unit=Math.Max(FineStep,Scale);
+        var step=(fine ? Math.Max(FineStep,Scale*2) : Scale)+unit*lift*lift;
+        // Keep the original gesture even if resizing folds the grips into a thumb.
+        if(drag.Part==Part.Window)
+            DragFeedback?.Invoke(at,Math.Sqrt((step-Scale)/(10*unit)));
         // Changing height or Shift only affects new horizontal movement.
         drag.Delta+=(at.X-drag.LastX)/step;
         drag.LastX=at.X;
@@ -212,7 +212,7 @@ public sealed class ScoreOverview : FrameworkElement
     private void ClearDrag()
     {
         _drag=null;
-        ShowSpeed(IsMouseOver ? 1 : null);
+        DragFeedback?.Invoke(null,0);
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {

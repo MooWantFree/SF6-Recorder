@@ -1535,8 +1535,14 @@ Local match records and saved passwords will be kept. To clear passwords, go to 
   <data name="OverviewLiftHint" xml:space="preserve">
     <value>↑ Drag higher for finer control</value>
   </data>
-  <data name="OverviewFineSpeed" xml:space="preserve">
-    <value>Fine control · {0} speed</value>
+  <data name="OverviewPrecision" xml:space="preserve">
+    <value>Fine control</value>
+  </data>
+  <data name="OverviewShortcuts" xml:space="preserve">
+    <value>Shift to slow · Scroll chart to zoom</value>
+  </data>
+  <data name="OverviewRange" xml:space="preserve">
+    <value>Match {0}</value>
   </data>
   <data name="ScorePosition" xml:space="preserve">
     <value>Matches {0}–{1} of {2}  ·  {3} selected</value>

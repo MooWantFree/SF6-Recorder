@@ -1535,8 +1535,14 @@
   <data name="OverviewLiftHint" xml:space="preserve">
     <value>↑ 上にドラッグするほど細かく調整</value>
   </data>
-  <data name="OverviewFineSpeed" xml:space="preserve">
-    <value>微調整 · 速度 {0}</value>
+  <data name="OverviewPrecision" xml:space="preserve">
+    <value>微調整</value>
+  </data>
+  <data name="OverviewShortcuts" xml:space="preserve">
+    <value>Shift で減速 · グラフ上でホイールズーム</value>
+  </data>
+  <data name="OverviewRange" xml:space="preserve">
+    <value>{0} 試合目</value>
   </data>
   <data name="ScorePosition" xml:space="preserve">
     <value>全 {2} 試合中 {0}～{1} 試合目  ·  {3} 試合を選択</value>

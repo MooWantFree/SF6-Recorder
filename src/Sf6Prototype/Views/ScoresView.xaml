@@ -50,7 +50,9 @@
               <Style.Triggers>
                 <Trigger Property="IsMerged" Value="True">
                   <Setter Property="ToolTip" Value="{DynamicResource I18n.MergedOverviewHelp}"/>
-                  <Setter Property="ToolTipService.InitialShowDelay" Value="250"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter Property="ToolTipService.IsEnabled" Value="False"/>
                 </Trigger>
               </Style.Triggers>
             </Style>
@@ -58,14 +60,38 @@
         </local:ScoreOverview>
         <Grid Margin="0,5,0,0">
           <TextBlock x:Name="OldestDate" Style="{StaticResource Caption}"/>
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-            <TextBlock x:Name="MatchPosition" Style="{StaticResource Caption}" ToolTip="{DynamicResource I18n.TrendNavigationHelp}"/>
-            <TextBlock x:Name="SpeedHint" Style="{StaticResource Caption}" Foreground="{StaticResource AccentText}"
-                       Margin="12,0,0,0" Visibility="Collapsed" IsHitTestVisible="False"/>
-          </StackPanel>
+          <TextBlock x:Name="MatchPosition" Style="{StaticResource Caption}" HorizontalAlignment="Center" ToolTip="{DynamicResource I18n.TrendNavigationHelp}"/>
           <TextBlock x:Name="NewestDate" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>
         </Grid>
       </StackPanel>
+      <Canvas x:Name="HintLayer" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True">
+        <ContentControl x:Name="OverviewHint" Style="{StaticResource PopupSurface}" Padding="12,8" Opacity="0">
+          <ContentControl.RenderTransform><TranslateTransform x:Name="HintOffset"/></ContentControl.RenderTransform>
+          <StackPanel>
+            <Grid>
+              <TextBlock x:Name="LiftHint" Text="{DynamicResource I18n.OverviewLiftHint}" Foreground="{StaticResource AccentText}"
+                         HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
+              <StackPanel x:Name="PrecisionHint" Visibility="Hidden" Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{DynamicResource I18n.OverviewPrecision}" Foreground="{StaticResource AccentText}" FontSize="12" FontWeight="SemiBold"/>
+                <UniformGrid x:Name="PrecisionBar" Rows="1" Width="75" Margin="8,0,0,0" Height="5" VerticalAlignment="Center">
+                  <UniformGrid.Resources>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{StaticResource Accent}"/>
+                      <Setter Property="CornerRadius" Value="2"/>
+                      <Setter Property="Margin" Value="1,0"/>
+                    </Style>
+                  </UniformGrid.Resources>
+                  <Border/><Border/><Border/><Border/><Border/>
+                </UniformGrid>
+              </StackPanel>
+            </Grid>
+            <Grid Margin="0,4,0,0">
+              <TextBlock x:Name="OverviewShortcuts" Text="{DynamicResource I18n.OverviewShortcuts}" Style="{StaticResource Caption}" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="DragRange" Visibility="Hidden" Style="{StaticResource Caption}" Foreground="{StaticResource Ink}" HorizontalAlignment="Center"/>
+            </Grid>
+          </StackPanel>
+        </ContentControl>
+      </Canvas>
       <Border x:Name="LoadingState" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Surface}" Padding="12,8" CornerRadius="4" IsHitTestVisible="False" AutomationProperties.Name="{DynamicResource I18n.LoadingScores}">
         <StackPanel Orientation="Horizontal"><ContentControl Style="{StaticResource LoadingSpinner}" Margin="0,0,8,0"/><TextBlock Text="{DynamicResource I18n.Loading}" Foreground="{StaticResource Ink3}" VerticalAlignment="Center"/></StackPanel>
       </Border>

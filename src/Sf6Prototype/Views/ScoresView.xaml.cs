@@ -32,17 +32,10 @@ public partial class ScoresView : UserControl
     {
         InitializeComponent();
         Overview.RangeChanged+=Overview_Changed;
-        Overview.SpeedChanged+=ShowDragSpeed;
+        InitializeOverviewHint();
         Overview.LostMouseCapture+=(_,_)=> SelectionChanged?.Invoke(Selected);
         Chart.RangeChanged+=Overview_Changed;
         Chart.PanEnded+=()=>SelectionChanged?.Invoke(Selected);
-    }
-    private void ShowDragSpeed(double? speed)
-    {
-        SpeedHint.Visibility=speed.HasValue ? Visibility.Visible : Visibility.Collapsed;
-        if(speed is not double rate) return;
-        SpeedHint.Text=rate>=1 ? Strings.OverviewLiftHint :
-            Localization.Format(Strings.OverviewFineSpeed,rate.ToString(rate<.01 ? "P1" : "P0",Localization.Culture));
     }
     public void Bind(Archive archive) => _archive = archive;
     public void RefreshLanguage() => Reload(CaptureState());
@@ -133,6 +126,7 @@ public partial class ScoresView : UserControl
         for(var i=_start;i<_end;i++) if(_series[i] is { } point) chart.Add(point);
         if(chart.Count>0 && chart[0].Connect) chart[0]=chart[0] with {Connect=false};
         Overview.SetSelection(_start,_end);
+        DragRange.Text=Localization.Format(Strings.OverviewRange,n==1 ? _end.ToString() : $"{_start+1}–{_end}");
         MatchPosition.Text=n==0 ? Localization.Format(Strings.MatchCount,0) :
             Localization.Format(Strings.ScorePosition,_start+1,_end,_ordered.Count,n);
         var last = recent.LastOrDefault();

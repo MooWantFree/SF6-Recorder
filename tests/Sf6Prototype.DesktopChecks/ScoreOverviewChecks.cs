@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Sf6Prototype;
+using Localization=Sf6Prototype.Localization;
 
 internal static class ScoreOverviewChecks
 {
@@ -29,7 +30,14 @@ internal static class ScoreOverviewChecks
         scores.Bind(archive);scores.Reload(new(1,false,20));
         var chart=(ScoreChart)scores.FindName("Chart");
         var overview=(ScoreOverview)scores.FindName("Overview");
-        var hint=(TextBlock)scores.FindName("SpeedHint");
+        var hint=(ContentControl)scores.FindName("OverviewHint");
+        var lift=(TextBlock)scores.FindName("LiftHint");
+        var bar=(Panel)scores.FindName("PrecisionBar");
+        var range=(TextBlock)scores.FindName("DragRange");
+        var layer=(Canvas)scores.FindName("HintLayer");
+        var offset=(TranslateTransform)hint.RenderTransform;
+        int Filled()=>bar.Children.Cast<UIElement>().Count(child=>child.Opacity==1);
+        Check(!layer.IsHitTestVisible && scores.FindName("SpeedHint")==null,"Feedback does not intercept mouse input or resize the footer");
         Check(overview.Focusable && overview.FocusVisualStyle==null,"The overview keeps keyboard navigation without the dotted default focus rectangle");
         var requests=0;scores.DataRequested+=()=>requests++;
         Check(scores.FindName("ScoreCount")==null && scores.FindName("CustomCount")==null && scores.FindName("ScoreDates")==null,
@@ -143,20 +151,25 @@ internal static class ScoreOverviewChecks
         Check(chart.Points[0].ReplayId=="R034" && scores.Range.Count==7,"Releasing Shift resumes normal movement without jumping");
         center=11+37.5*scale;
         Call(overview,"BeginDrag",new Point(center,23));
+        Check(hint.Opacity==1 && range.Visibility==Visibility.Visible && range.Text==Localization.Format(Strings.OverviewRange,"35–41"),
+            "Pressing immediately shows the current match interval");
         Call(overview,"Track",new Point(center,20),false);
-        Check(hint.Visibility==Visibility.Visible && hint.Text==Strings.OverviewLiftHint,"The lift gesture is advertised before slowing down");
+        Check(lift.Visibility==Visibility.Visible && lift.Text==Strings.OverviewLiftHint,"The lift gesture is advertised before slowing down");
         Call(overview,"Track",new Point(center+54,20),false);
         Check(chart.Points[0].ReplayId=="R052","Slight vertical jitter retains full speed");
         Call(overview,"Track",new Point(center+54,-63),false);
-        Check(chart.Points[0].ReplayId=="R052" && hint.Text!=Strings.OverviewLiftHint,"Lifting changes the speed hint without moving the selected matches");
+        var initialBars=Filled();
+        Check(chart.Points[0].ReplayId=="R052" && lift.Visibility==Visibility.Hidden && initialBars>0 && initialBars<bar.Children.Count,
+            "Lifting shows partial precision without moving the selected matches");
         Call(overview,"Track",new Point(center+108,-63),false);
         Check(chart.Points[0].ReplayId=="R058","Raising the pointer reduces displacement for the same horizontal motion");
         Call(overview,"Track",new Point(center+162,-143),false);
-        Check(chart.Points[0].ReplayId=="R060","Lifting higher reduces displacement further");
+        Check(chart.Points[0].ReplayId=="R060" && Filled()>initialBars && range.Text==Localization.Format(Strings.OverviewRange,"61–67"),
+            "Lifting higher increases the bar and shows the updated range");
         Call(overview,"Track",new Point(center+162,23),false);
-        Check(chart.Points[0].ReplayId=="R060" && hint.Text==Strings.OverviewLiftHint,"Returning to the track preserves the current interval");
+        Check(chart.Points[0].ReplayId=="R060" && lift.Visibility==Visibility.Visible,"Returning to the track preserves the current interval");
         Call(overview,"EndDrag",new Point(center+162+scale,23),false);
-        Check(chart.Points[0].ReplayId=="R061" && scores.Range.Count==7 && hint.Visibility==Visibility.Collapsed,
+        Check(chart.Points[0].ReplayId=="R061" && scores.Range.Count==7 && hint.Opacity==0,
             "Normal speed resumes and precision feedback clears after release outside the overview");
         overview.Measure(new Size(1100,46));
         overview.Arrange(new Rect(0,0,1100,46));
@@ -165,15 +178,48 @@ internal static class ScoreOverviewChecks
         var grip=11+61*scale-5;
         overview.Arrange(new Rect(0,0,622,46));
         scores.Reload(new(1,false,20){EndReplay="R080"});
+        var delay=(System.Windows.Threading.DispatcherTimer)typeof(ScoresView).GetField("_hintDelay",flags)!.GetValue(scores)!;
+        var middle=new Point(11+71*scale,23);
+        var rightGrip=new Point(11+81*scale+5,23);
+        Call(scores,"UpdateOverviewHover",middle);
+        Check(delay.IsEnabled,"Hovering over the movable selection schedules a hint");
+        Call(scores,"UpdateOverviewHover",rightGrip);
+        Check(!delay.IsEnabled,"Moving onto the right grip cancels pending hover help");
+        Call(scores,"ShowOverviewHint",middle,null!);
+        Call(scores,"UpdateOverviewHover",new Point(grip,12));
+        Check(hint.Opacity==0 && !delay.IsEnabled,"The left grip clears any visible pan hint");
         Call(overview,"BeginDrag",new Point(grip,12));
+        Call(overview,"Track",new Point(grip+30,12-166),true);
+        Check(hint.Opacity==0,"Precision resizing does not display the pan hint");
         Call(overview,"EndDrag",new Point(grip+30,12-166),true);
         Check(chart.Points[0].ReplayId=="R062" && chart.Points[^1].ReplayId=="R080",
             "Shift and upward dragging combine for precise resizing of one edge");
+        Call(overview,"BeginDrag",rightGrip);
+        Call(overview,"Track",rightGrip-new Vector(14*scale,0),false);
+        Check(overview.IsMerged && hint.Opacity==0,"Resizing remains free of pan hints when the grips merge");
+        Call(overview,"EndDrag",rightGrip,false);
         Call(overview,"BeginDrag",new Point(11+70*scale,23));
+        Check(hint.Opacity==1,"Dragging the middle still shows the pan hint");
         Call(overview,"Track",new Point(650,23),false);
         Check(chart.Points[^1].ReplayId=="R200","Normal movement stops at the latest match");
         Call(overview,"EndDrag",new Point(620,23-166),true);
         Check(chart.Points[^1].ReplayId=="R199","Fine movement reverses by one match immediately after passing the right edge");
+
+        scores.Measure(new Size(716,620));scores.Arrange(new Rect(0,0,716,620));scores.UpdateLayout();
+        var footer=(TextBlock)scores.FindName("MatchPosition");
+        var origin=footer.TranslatePoint(new Point(),scores);
+        Call(scores,"ShowOverviewHint",new Point(0,23),null!);
+        Check(offset.X==0 && offset.Y+hint.DesiredSize.Height<=overview.TranslatePoint(new Point(),layer).Y+1 &&
+            hint.Opacity==1 && range.Visibility==Visibility.Hidden && lift.Visibility==Visibility.Visible,
+            "Hovering at the left edge shows gesture help without going outside the chart");
+        var cursor=overview.TranslatePoint(new Point(overview.ActualWidth,23),layer);
+        Call(scores,"ShowOverviewHint",new Point(overview.ActualWidth,23),1d);
+        Check(Filled()==5 && offset.X>0 && offset.X+hint.DesiredSize.Width<=layer.ActualWidth+1 &&
+            offset.Y+hint.DesiredSize.Height<cursor.Y,"Precision feedback follows the pointer and stays inside the right edge");
+        Call(scores,"PositionOverviewHint",new Point(120,23-cursor.Y+5));
+        scores.UpdateLayout();
+        Check(offset.Y>5 && footer.TranslatePoint(new Point(),scores)==origin,"The hint flips below near the top without shifting the footer");
+        Call(scores,"HideOverviewHint");
 
         var build=typeof(ScoreChart).Assembly.GetType("Sf6Prototype.ScoreTrace")!.GetMethod("Build",BindingFlags.NonPublic|BindingFlags.Static)!;
         var samples=Enumerable.Range(0,8000).Select(i=>new ChartPoint(i.ToString(),"",0,i!=0 && i!=4000,true,"","")).ToArray();

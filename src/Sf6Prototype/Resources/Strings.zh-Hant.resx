@@ -1535,8 +1535,14 @@
   <data name="OverviewLiftHint" xml:space="preserve">
     <value>↑ 越往上拖，調整越精細</value>
   </data>
-  <data name="OverviewFineSpeed" xml:space="preserve">
-    <value>微調 · 速度 {0}</value>
+  <data name="OverviewPrecision" xml:space="preserve">
+    <value>精細調整</value>
+  </data>
+  <data name="OverviewShortcuts" xml:space="preserve">
+    <value>Shift 減速 · 主圖滾輪縮放</value>
+  </data>
+  <data name="OverviewRange" xml:space="preserve">
+    <value>第 {0} 場</value>
   </data>
   <data name="ScorePosition" xml:space="preserve">
     <value>第 {0}–{1} 場 / 共 {2} 場  ·  已選 {3} 場</value>

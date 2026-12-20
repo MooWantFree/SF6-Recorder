@@ -327,8 +327,10 @@ public static class Strings
     public static string OverlayWhite => Localization.Get(nameof(OverlayWhite));
     public static string OverlayWinColor => Localization.Get(nameof(OverlayWinColor));
     public static string OverlayWindowTab => Localization.Get(nameof(OverlayWindowTab));
-    public static string OverviewFineSpeed => Localization.Get(nameof(OverviewFineSpeed));
     public static string OverviewLiftHint => Localization.Get(nameof(OverviewLiftHint));
+    public static string OverviewPrecision => Localization.Get(nameof(OverviewPrecision));
+    public static string OverviewRange => Localization.Get(nameof(OverviewRange));
+    public static string OverviewShortcuts => Localization.Get(nameof(OverviewShortcuts));
     public static string PageNotVerified => Localization.Get(nameof(PageNotVerified));
     public static string Pages => Localization.Get(nameof(Pages));
     public static string PagesReadSuffix => Localization.Get(nameof(PagesReadSuffix));
