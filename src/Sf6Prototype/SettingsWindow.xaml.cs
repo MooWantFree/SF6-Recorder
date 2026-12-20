@@ -232,6 +232,7 @@ public partial class SettingsWindow : ChromeWindow
             }
             else
             {
+                if (_appUpdate is { Requested: false }) _ = _appUpdate.Stop();
                 AvailableUpdate = null;
                 UpdateToast.Show(result.Status switch {UpdateStatus.NoRelease=>Strings.NoUpdatePackage,
                     UpdateStatus.NotInstalled=>Strings.UpdatePortableRequired,_=>Strings.NoUpdates});

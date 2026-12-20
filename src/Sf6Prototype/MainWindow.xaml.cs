@@ -461,9 +461,7 @@ public partial class MainWindow : ChromeWindow
     private void CancelAutomaticUpdateCheck()
     {
         _automaticUpdateCheck?.Cancel();
-        if (_appUpdate.Requested) return;
-        _ = _appUpdate.Stop();
-        StartupUpdateNotice.Dismiss();
+        if (!_appUpdate.Requested) StartupUpdateNotice.Dismiss();
     }
     private async void OpenSettings(bool overlayPage = false)
     {
@@ -524,7 +522,11 @@ public partial class MainWindow : ChromeWindow
             settings.Save(App.DataDirectory); _settings=settings;
             UpdateQuickLaunchAsync();
             ApplyOverlaySettings(_settings);
-            if (sourceChanged || !_settings.CheckForUpdatesOnStartup) CancelAutomaticUpdateCheck();
+            if (sourceChanged || !_settings.CheckForUpdatesOnStartup)
+            {
+                CancelAutomaticUpdateCheck();
+                if (!_appUpdate.Requested) _ = _appUpdate.Stop();
+            }
             ConfigureUpdateReminder();
             RequestGate.Shared.Interval=TimeSpan.FromSeconds(_settings.ApiIntervalSeconds);
             ConfigureRefreshReminder();
@@ -574,12 +576,16 @@ public partial class MainWindow : ChromeWindow
         finally { _restoringView=false; _reloadingLocal=false; }
     }
 
-    private SettingsWindow CreateSettingsWindow()
+    private void ConnectSettingsUpdates(SettingsWindow dialog)
     {
-        var dialog=new SettingsWindow(this,_settings) {BeforeImport=()=>CancelDownloadsAsync(),ChangeLanguage=ChangeLanguage};
         dialog.ConnectUpdates(_appUpdate);
         dialog.UpdateRequested += CancelAutomaticUpdateCheck;
         dialog.UpdateReminderChanged += SaveUpdateReminder;
+    }
+    private SettingsWindow CreateSettingsWindow()
+    {
+        var dialog=new SettingsWindow(this,_settings) {BeforeImport=()=>CancelDownloadsAsync(),ChangeLanguage=ChangeLanguage};
+        ConnectSettingsUpdates(dialog);
         dialog.DatabaseImported+=()=>
         {
             _store.InvalidateReads(); _pagers.Clear(); History.AllowPageUpdates(); ReloadLocal(preserveViewport:true);

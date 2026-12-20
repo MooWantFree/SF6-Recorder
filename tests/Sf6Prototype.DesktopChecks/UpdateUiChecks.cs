@@ -354,6 +354,70 @@ internal static class UpdateUiChecks
             ((TextBlock)((StatusToast)main.FindName("Toast")).FindName("MessageText")).Text == Strings.UpdateInstallFailed,
             "An explicit retry reports a failed package without applying it");
 
+        // Use the production event wiring without giving an unshown WPF window an owner.
+        SettingsWindow OpenSettings()
+        {
+            var window = new SettingsWindow(null!, settings);
+            typeof(MainWindow).GetMethod("ConnectSettingsUpdates", instance)!.Invoke(main, [window]);
+            return window;
+        }
+        var recheck = OpenSettings();
+        Task Recheck(Task<UpdateCheckResult> result) =>
+            (Task)manual.Invoke(recheck, [(Func<Task<UpdateCheckResult>>)(() => result), settings])!;
+        UpdateRelease Package(char hash) => release with
+        {
+            Package = new Velopack.UpdateInfo(new Velopack.VelopackAsset
+            {
+                FileName = "SF6Recorder-99.0.0-full.nupkg", Size = 1000, SHA256 = new string(hash, 64)
+            }, false)
+        };
+        download = new TaskCompletionSource();
+        Start((_, _) => Task.FromResult(new UpdateCheckResult(UpdateStatus.Available, Package('a')))).GetAwaiter().GetResult();
+        Pump();
+        var originalToken = downloadToken;
+        var originalCount = downloads;
+        var result = new TaskCompletionSource<UpdateCheckResult>();
+        var checking = Recheck(result.Task);
+        check(!checking.IsCompleted && !originalToken.IsCancellationRequested, "Checking manually keeps the silent download running");
+        progress!.Report(57);
+        Pump();
+        result.SetResult(new(UpdateStatus.Available, Package('A')));
+        Pump();
+        checking.GetAwaiter().GetResult();
+        Recheck(Task.FromException<UpdateCheckResult>(new HttpRequestException("offline"))).GetAwaiter().GetResult();
+        Pump();
+        check(!originalToken.IsCancellationRequested && downloads == originalCount &&
+            (int)session.GetType().GetProperty("Percent", instance)!.GetValue(session)! == 57,
+            "Equivalent metadata and a failed recheck preserve the same transfer and progress");
+        var lateResult = new TaskCompletionSource<UpdateCheckResult>();
+        var closingCheck = Recheck(lateResult.Task);
+        recheck.Close();
+        lateResult.SetResult(new(UpdateStatus.UpToDate));
+        Pump();
+        closingCheck.GetAwaiter().GetResult();
+        check(!originalToken.IsCancellationRequested && downloads == originalCount,
+            "Closing settings during a recheck leaves the original prefetch running despite a late response");
+        recheck = OpenSettings();
+        Recheck(Task.FromResult(new UpdateCheckResult(UpdateStatus.Available, Package('b')))).GetAwaiter().GetResult();
+        Pump();
+        check(originalToken.IsCancellationRequested && downloads == originalCount + 1,
+            "A different checksum replaces the download even at the same version");
+        Recheck(Task.FromResult(new UpdateCheckResult(UpdateStatus.UpToDate))).GetAwaiter().GetResult();
+        Pump();
+        check(downloadToken.IsCancellationRequested, "A retracted package stops downloading after the check succeeds");
+        download.SetResult();
+        Recheck(Task.FromResult(new UpdateCheckResult(UpdateStatus.Available, Package('a')))).GetAwaiter().GetResult();
+        var readyCount = downloads;
+        Recheck(Task.FromResult(new UpdateCheckResult(UpdateStatus.Available, Package('a')))).GetAwaiter().GetResult();
+        var offer = (UpdateNotice)recheck.FindName("AvailableUpdateNotice");
+        var restartOffer = (Button)offer.FindName("InstallPromptButton");
+        check(downloads == readyCount && restartOffer.Content?.ToString() == Strings.RestartUpdate,
+            "Rechecking a completed package retains the restart action without another download");
+        Click(restartOffer);
+        check(applied == 3, "Restart accepts fresh metadata for the same verified package");
+        recheck.Close();
+        ((Task)session.GetType().GetMethod("Stop",instance)!.Invoke(session,[false])!).GetAwaiter().GetResult();
+
         var response = new TaskCompletionSource<UpdateCheckResult>();
         CancellationToken checkToken = default;
         var pending = Start((_, token) => { checkToken = token; return response.Task; });

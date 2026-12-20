@@ -15,10 +15,21 @@ internal sealed class AppUpdateSession
     internal bool Applying { get; private set; }
     internal int Percent { get; private set; }
 
+    private bool MatchesPackage(UpdateRelease release)
+    {
+        // Each check creates a new UpdateInfo, even when the full package is unchanged.
+        if (Release is not { } current || current.Version != release.Version || current.Channel != release.Channel)
+            return false;
+        var active = current.Package.TargetFullRelease;
+        var candidate = release.Package.TargetFullRelease;
+        return active.FileName == candidate.FileName && active.Size == candidate.Size &&
+            string.Equals(active.SHA256, candidate.SHA256, StringComparison.OrdinalIgnoreCase);
+    }
+
     internal void Start(UpdateRelease release, ConnectionSettings settings, bool requested)
     {
         if (Applying) return;
-        if (Release != release)
+        if (!MatchesPackage(release))
         {
             _ = Stop();
             Release = release;
@@ -67,7 +78,7 @@ internal sealed class AppUpdateSession
 
     internal async Task RestartAsync(UpdateRelease release)
     {
-        if (Release != release || !Ready || Applying) return;
+        if (!Ready || Applying || !MatchesPackage(release)) return;
         Applying = true;
         Changed?.Invoke();
         try { await Apply(release); }
