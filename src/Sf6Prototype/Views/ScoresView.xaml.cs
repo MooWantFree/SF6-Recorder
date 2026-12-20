@@ -13,10 +13,14 @@ public partial class ScoresView : UserControl
     public event Action<MatchListRow?>? SelectionChanged;
     public event Action? DataRequested;
     public MatchListRow? Selected { get; private set; }
-    private int SelectedCount => int.TryParse((ScoreCount.SelectedItem as ComboBoxItem)?.Tag?.ToString(),out var n) ? n : 20;
-    public ScoreRange Range => new((CharacterList.SelectedItem as CharacterCard)?.Id,SelectedCount,DateRanges.Epoch(ScoreDates.Start),DateRanges.Epoch(ScoreDates.End?.AddDays(1)));
-    public ScoresViewState CaptureState() => new(Range.CharacterId,ScoreMetric.SelectedIndex==1,SelectedCount,Selected?.Battle.ReplayId,ScoreDates.Start,ScoreDates.End)
-        { UseRankDefault = _useRankDefault };
+    private List<ScorePoint> _ordered=[];
+    private List<ChartPoint?> _series=[];
+    private int _count=20, _start, _end;
+    private string? _endReplay;
+    public ScoreRange Range => new((CharacterList.SelectedItem as CharacterCard)?.Id,_count,
+        Until:_endReplay!=null && _end>0 ? _ordered[_end-1].PlayedAt+1 : null);
+    public ScoresViewState CaptureState() => new(Range.CharacterId,ScoreMetric.SelectedIndex==1,_count,Selected?.Battle.ReplayId)
+        { UseRankDefault = _useRankDefault, EndReplay=_endReplay };
     public void SetLoading(bool loading) { _loading=loading; UpdateLoading(); }
     private void UpdateLoading()
     {
@@ -24,28 +28,30 @@ public partial class ScoresView : UserControl
         Chart.Opacity=_loading ? 0.4 : 1;
         Chart.Visibility=_loading && Chart.Points.Count==0 ? Visibility.Hidden : Visibility.Visible;
     }
-    public ScoresView() => InitializeComponent();
-    private void Summary_SizeChanged(object sender,SizeChangedEventArgs e)
+    public ScoresView()
     {
-        var compact=e.NewSize.Width<840;
-        Grid.SetRow(ScoreFilters,compact ? 1 : 0);
-        Grid.SetColumn(ScoreFilters,compact ? 0 : 1);
-        Grid.SetColumnSpan(ScoreFilters,compact ? 2 : 1);
-        ScoreFilters.Margin=compact ? new Thickness(0,12,0,0) : new Thickness(24,0,0,0);
+        InitializeComponent();
+        Overview.RangeChanged+=Overview_Changed;
+        Overview.SpeedChanged+=ShowDragSpeed;
+        Overview.LostMouseCapture+=(_,_)=> SelectionChanged?.Invoke(Selected);
+        Chart.RangeChanged+=Overview_Changed;
+        Chart.PanEnded+=()=>SelectionChanged?.Invoke(Selected);
+    }
+    private void ShowDragSpeed(double? speed)
+    {
+        SpeedHint.Visibility=speed.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        if(speed is not double rate) return;
+        SpeedHint.Text=rate>=1 ? Strings.OverviewLiftHint :
+            Localization.Format(Strings.OverviewFineSpeed,rate.ToString(rate<.01 ? "P1" : "P0",Localization.Culture));
     }
     public void Bind(Archive archive) => _archive = archive;
-    public void RefreshLanguage()
-    {
-        var state=CaptureState();
-        _ready=false; ScoreDates.RefreshLanguage();
-        Reload(state);
-    }
+    public void RefreshLanguage() => Reload(CaptureState());
     public void ResetSelection()
     {
         _ready = false; Selected = null; CharacterList.SelectedIndex = -1;
         _useRankDefault = true;
-        ScoreCount.SelectedIndex = ScoreMetric.SelectedIndex = 0;
-        ScoreDates.SetRange(null,null);
+        ScoreMetric.SelectedIndex=0;
+        _count=20; _endReplay=null;
     }
     public void Reload(ScoresViewState? restore=null)
     {
@@ -60,9 +66,9 @@ public partial class ScoresView : UserControl
         _useRankDefault = state.UseRankDefault || card?.Id != state.CharacterId;
         if (_useRankDefault) SelectRankMetric();
         else ScoreMetric.SelectedIndex = state.ShowMr ? 1 : 0;
-        ScoreCount.SelectedItem=ScoreCount.Items.OfType<ComboBoxItem>().FirstOrDefault(i=>i.Tag?.ToString()==state.Count.ToString()) ?? ScoreCount.Items[0];
-        ScoreDates.SetRange(state.Start,state.End);
-        _ready = true; Update(state.SelectedReplay);
+        _count=state.Count;
+        _endReplay=card?.Id==state.CharacterId ? state.EndReplay : null;
+        _ready = true; Rebuild(state.SelectedReplay);
         if(restore!=null && CharacterList.SelectedItem!=null) CharacterList.ScrollIntoView(CharacterList.SelectedItem);
     }
     private static CharacterCard Card(Archive a, List<Battle> games)
@@ -78,30 +84,57 @@ public partial class ScoresView : UserControl
         var detail = string.Join(" · ", new[] { Localization.Format(Strings.MatchCount, games.Count), decided == 0 ? null : Localization.Format(Strings.WinRateRounded, 100d * wins / decided) }.OfType<string>());
         return new(last.CharacterId, a.Profiles.Names.Display(last.CharacterId,last.Character), a.Image(last.CharacterId, last.Character), rating, detail, rank);
     }
-    private void Update(string? selectedReplay=null)
+    private static DateTime Day(ScorePoint p) => DateTimeOffset.FromUnixTimeSeconds(p.PlayedAt).ToOffset(TimeSpan.FromHours(8)).Date;
+    private void Rebuild(string? selectedReplay=null)
     {
         if (!_ready || _archive is not { } a) return;
+        Chart.CancelGesture();
         var card = CharacterList.SelectedItem as CharacterCard;
         var showMr = ScoreMetric.SelectedIndex == 1;
-        var count = SelectedCount;
         _battles = card == null ? [] : a.All.Where(b => b.Category == "rank" && b.CharacterId == card.Id).ToDictionary(b => b.ReplayId);
-        var range=Range;
-        var recent = DateRanges.Recent(a.Points.Values.Where(p => _battles.ContainsKey(p.ReplayId) && range.Contains(p.PlayedAt)), count);
-
-        var chart = new List<ChartPoint>(); var previousSettled = false;
-        foreach (var p in recent)
+        _ordered=_battles.Keys.Select(id=>a.Points[id]).OrderBy(p=>p.PlayedAt).ThenBy(p=>p.ReplayId).ToList();
+        _series=new(_ordered.Count);
+        var previousSettled = false;
+        foreach (var p in _ordered)
         {
             var b = _battles[p.ReplayId];
             var settled = (showMr ? p.MrAfter : p.LpAfter) != null;
             double? value = showMr ? p.MrAfter ?? (p.Mr > 0 ? p.Mr : null) : p.LpAfter ?? p.Lp;
-            if (value == null || value<0) { previousSettled = false; continue; }
+            if (value == null || value<0) { _series.Add(null); previousSettled = false; continue; }
             var delta = showMr ? p.MrDelta : p.LpDelta;
             var change = delta == null ? Strings.SettlementUnknown : $"{delta:+0;−0;0}";
             var estimate = delta!=null && p.Estimated ? "\n"+ScoreDisplay.EstimateExplanation : "";
-            chart.Add(new(p.ReplayId, p.Time[..16], value.Value, settled && previousSettled, settled, Kinds.Of(b.Outcome), $"{Localization.Outcome(b.Outcome)} {b.Score}  ·  {change}  ·  {b.Opponent}{estimate}"));
+            _series.Add(new(p.ReplayId, p.Time[..16], value.Value, settled && previousSettled, settled, Kinds.Of(b.Outcome), $"{Localization.Outcome(b.Outcome)} {b.Score}  ·  {change}  ·  {b.Opponent}{estimate}")
+                { MatchIndex=_series.Count });
             // A profile can settle this point without proving continuity to the next one.
             previousSettled = settled && !p.Estimated;
         }
+        Overview.SetPoints(_series);
+        OverviewPanel.Visibility=_ordered.Count>1 ? Visibility.Visible : Visibility.Collapsed;
+        if(_ordered.Count>1)
+        {
+            OldestDate.Text=Day(_ordered[0]).ToString("d",Localization.Culture);
+            NewestDate.Text=Day(_ordered[^1]).ToString("d",Localization.Culture);
+        }
+        Chart.Unit = showMr ? "MR" : "LP";
+        Chart.EmptyText = card == null ? Strings.NoRankedRecords : showMr ? Strings.NoMrForMatches : Strings.NoScores;
+
+        _end=_endReplay==null ? _ordered.Count : _ordered.FindIndex(p=>p.ReplayId==_endReplay)+1;
+        if(_end==0) { _endReplay=null; _end=_ordered.Count; }
+        _start=_count==0 ? 0 : Math.Max(0,_end-_count);
+        DisplayWindow(selectedReplay);
+    }
+    private void DisplayWindow(string? selectedReplay=null)
+    {
+        var showMr=ScoreMetric.SelectedIndex==1;
+        var n=_end-_start;
+        var recent=_ordered.GetRange(_start,n);
+        var chart=new List<ChartPoint>(n);
+        for(var i=_start;i<_end;i++) if(_series[i] is { } point) chart.Add(point);
+        if(chart.Count>0 && chart[0].Connect) chart[0]=chart[0] with {Connect=false};
+        Overview.SetSelection(_start,_end);
+        MatchPosition.Text=n==0 ? Localization.Format(Strings.MatchCount,0) :
+            Localization.Format(Strings.ScorePosition,_start+1,_end,_ordered.Count,n);
         var last = recent.LastOrDefault();
         var current=showMr ? last?.MrAfter ?? (last?.Mr > 0 ? last.Mr : null) : last?.LpAfter ?? last?.Lp;
         CurrentScore.Text = ScoreDisplay.Value(current);
@@ -111,13 +144,17 @@ public partial class ScoresView : UserControl
         var difference = DateRanges.ScoreDifference(recent, showMr);
         ScoreChange.Text = difference?.ToString("+0;−0;0") ?? "—";
         ScoreChange.Foreground = (Brush)FindResource(difference > 0 ? "Win" : difference < 0 ? "Loss" : "Ink");
-        var games = recent.Select(p => _battles[p.ReplayId]).ToList();
-        var decided = games.Count(b => b.Outcome is "胜" or "负" or "平");
-        ScoreWinRate.Text = decided == 0 ? "—" : $"{100d * games.Count(b => b.Outcome == "胜") / decided:F1}%";
+        var wins=0;var decided=0;
+        foreach(var point in recent)
+        {
+            var result=_battles[point.ReplayId].Outcome;
+            if(result=="胜") wins++;
+            if(result is "胜" or "负" or "平") decided++;
+        }
+        ScoreWinRate.Text = decided == 0 ? "—" : $"{100d * wins / decided:F1}%";
 
         var keep = selectedReplay ?? Selected?.Battle.ReplayId;
-        Chart.Unit = showMr ? "MR" : "LP";
-        Chart.EmptyText = card == null ? Strings.NoRankedRecords : showMr ? Strings.NoMrForMatches : Strings.NoScores;
+        Chart.SetWindow(_start,n,_ordered.Count);
         Chart.Points = chart;
         Select(chart.FirstOrDefault(p => p.ReplayId == keep) ?? chart.LastOrDefault());
         UpdateLoading();
@@ -126,7 +163,8 @@ public partial class ScoresView : UserControl
     {
         Chart.SelectedReplay = point?.ReplayId;
         Selected = point != null && _battles.TryGetValue(point.ReplayId, out var b) ? _archive!.Row(b) : null;
-        SelectionChanged?.Invoke(Selected);
+        // Avoid rebuilding the opponent history for every pixel of a drag.
+        if(!Overview.IsMouseCaptured && !Chart.IsPanning) SelectionChanged?.Invoke(Selected);
     }
     private void Chart_PointInvoked(object? sender, ChartPoint e) { Select(e); }
     private void SelectRankMetric() =>
@@ -139,15 +177,22 @@ public partial class ScoresView : UserControl
         SelectRankMetric();
         _ready = true;
         Selected = null;
-        Update();
+        _endReplay=null;
+        Rebuild();
         DataRequested?.Invoke();
     }
-    private void Option_Changed(object sender, SelectionChangedEventArgs e)
+    private void Metric_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready) return;
-        if (sender == ScoreMetric) _useRankDefault = false;
-        Update();
+        _useRankDefault = false;
+        Rebuild();
         DataRequested?.Invoke();
     }
-    private void Date_Changed(object? sender,EventArgs e) {if(!_ready) return;Update();DataRequested?.Invoke();}
+    private void Overview_Changed(int start,int end)
+    {
+        _start=start; _end=end;
+        _count=end-start==_ordered.Count ? 0 : end-start;
+        _endReplay=end==_ordered.Count ? null : _ordered[end-1].ReplayId;
+        DisplayWindow();
+    }
 }

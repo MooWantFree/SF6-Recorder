@@ -115,9 +115,9 @@ internal static class Program
         Check(colors.Distinct().Count()==24,"Tag colors remain distinct beyond the initial theme palette");
         Check(colors.All(c=>System.Drawing.Color.FromArgb(c.R,c.G,c.B).GetHue() is <220 or >315),"Tag colors avoid the purple hue used by selected battle rows");
         var scores=(ScoresView)main.FindName("Scores");scores.Bind(archive);
-        scores.Reload(new(1,false,20,"R1",day.AddDays(1),day.AddDays(1)));
-        Check(((ScoreChart)scores.FindName("Chart")).Points.Select(p=>p.ReplayId).SequenceEqual(["R1"]),"Score dates filter the chart before applying its record count");
-        Check(scores.CaptureState() is {SelectedReplay:"R1"} state && state.Start==day.AddDays(1) && state.End==day.AddDays(1),"Chart selection and dates survive restoring a saved view");
+        scores.Reload(new(1,false,1,"R1") {EndReplay="R1"});
+        Check(((ScoreChart)scores.FindName("Chart")).Points.Select(p=>p.ReplayId).SequenceEqual(["R1"]),"The chart restores a single historical match");
+        Check(scores.CaptureState() is {SelectedReplay:"R1", EndReplay:"R1",Count:1},"Restoring a saved view retains the selected replay and interval");
         var setBusy=typeof(MainWindow).GetMethod("SetBusy",BindingFlags.Instance|BindingFlags.NonPublic)!;
         var sync=(Button)main.FindName("SyncButton");var ring=(RefreshProgressGlyph)main.FindName("SyncRing");
         var requestProgress=typeof(MainWindow).GetMethod("RequestProgress",BindingFlags.Instance|BindingFlags.NonPublic)!;
@@ -219,6 +219,7 @@ internal static class Program
         }
         Check(App.DataDirectory=="" && !main.IsVisible && !settings.IsVisible && !choice.IsVisible && new System.Windows.Interop.WindowInteropHelper(main).Handle==IntPtr.Zero && new System.Windows.Interop.WindowInteropHelper(settings).Handle==IntPtr.Zero && new System.Windows.Interop.WindowInteropHelper(choice).Handle==IntPtr.Zero,"Desktop checks never start the application, create native windows or use user data");
         count+=ArchiveSnapshotChecks.Run();
+        count+=ScoreOverviewChecks.Run();
         count+=CancellationChecks.Run();
         count+=CachedPagingChecks.Run();
         count+=HeaderRefreshChecks.Run();

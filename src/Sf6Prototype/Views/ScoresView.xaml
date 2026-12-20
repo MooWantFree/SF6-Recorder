@@ -17,11 +17,8 @@
         </Grid>
       </DataTemplate></ListBox.ItemTemplate>
     </ListBox>
-    <Grid x:Name="SummaryLayout" Grid.Row="1" Margin="0,14,0,12" SizeChanged="Summary_SizeChanged">
-      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <Grid x:Name="MetricsPanel" Margin="2,0,0,0">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Grid Grid.Row="1" Margin="2,14,0,12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,48,0">
         <TextBlock Text="{DynamicResource I18n.LatestScore}" Style="{StaticResource Caption}"/>
         <StackPanel Orientation="Horizontal" Margin="0,4,0,0"><TextBlock x:Name="CurrentScore" Text="—" FontSize="26" FontWeight="SemiBold" Style="{StaticResource Number}"/><TextBlock x:Name="ScoreUnit" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="6,0,0,6"/></StackPanel>
@@ -34,20 +31,41 @@
         <TextBlock Text="{DynamicResource I18n.RangeWinRate}" Style="{StaticResource Caption}"/>
         <TextBlock x:Name="ScoreWinRate" Text="—" FontSize="26" FontWeight="SemiBold" Style="{StaticResource Number}" Margin="0,4,0,0"/>
       </StackPanel>
-    </Grid>
-      <WrapPanel x:Name="ScoreFilters" Grid.Column="1" VerticalAlignment="Center" Margin="24,0,0,0">
-        <local:DateRangePicker x:Name="ScoreDates" MinWidth="176" Margin="0,0,8,0" RangeChanged="Date_Changed"/>
-        <ComboBox x:Name="ScoreCount" Width="112" SelectedIndex="0" SelectionChanged="Option_Changed" Margin="0,0,8,0" AutomationProperties.Name="{DynamicResource I18n.MatchQuantity}">
-          <ComboBoxItem Content="{DynamicResource I18n.LastTwenty}" Tag="20"/><ComboBoxItem Content="{DynamicResource I18n.LastFifty}" Tag="50"/><ComboBoxItem Content="{DynamicResource I18n.LastHundred}" Tag="100"/><ComboBoxItem Content="{DynamicResource I18n.All}" Tag="0"/>
-        </ComboBox>
-        <ListBox x:Name="ScoreMetric" Style="{StaticResource Segmented}" SelectedIndex="0" SelectionChanged="Option_Changed" AutomationProperties.Name="{DynamicResource I18n.ScoreType}" VerticalAlignment="Center">
-          <ListBoxItem Content="LP"/><ListBoxItem Content="MR"/>
-        </ListBox>
-      </WrapPanel>
+      <ListBox x:Name="ScoreMetric" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center"
+               Style="{StaticResource Segmented}" SelectedIndex="0" SelectionChanged="Metric_Changed" AutomationProperties.Name="{DynamicResource I18n.ScoreType}">
+        <ListBoxItem Content="LP"/><ListBoxItem Content="MR"/>
+      </ListBox>
     </Grid>
     <Border Grid.Row="2" Style="{StaticResource Card}" Padding="8,16,8,8" MinHeight="200">
       <Grid>
-      <local:ScoreChart x:Name="Chart" PointInvoked="Chart_PointInvoked" AutomationProperties.Name="{DynamicResource I18n.RankedScoreTrend}" AutomationProperties.HelpText="{DynamicResource I18n.ChartHelp}"/>
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <local:ScoreChart x:Name="Chart" PointInvoked="Chart_PointInvoked" AutomationProperties.Name="{DynamicResource I18n.RankedScoreTrend}" AutomationProperties.HelpText="{DynamicResource I18n.TrendNavigationHelp}"/>
+      <StackPanel x:Name="OverviewPanel" Grid.Row="1" Margin="14,12,12,0" Visibility="Collapsed">
+        <local:ScoreOverview x:Name="Overview" Height="46" AutomationProperties.Name="{DynamicResource I18n.ScoreOverview}"
+                             ToolTipService.ShowsToolTipOnKeyboardFocus="True"
+                             AutomationProperties.HelpText="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+          <local:ScoreOverview.Style>
+            <Style TargetType="local:ScoreOverview">
+              <Setter Property="ToolTip" Value="{DynamicResource I18n.ScoreOverviewHelp}"/>
+              <Style.Triggers>
+                <Trigger Property="IsMerged" Value="True">
+                  <Setter Property="ToolTip" Value="{DynamicResource I18n.MergedOverviewHelp}"/>
+                  <Setter Property="ToolTipService.InitialShowDelay" Value="250"/>
+                </Trigger>
+              </Style.Triggers>
+            </Style>
+          </local:ScoreOverview.Style>
+        </local:ScoreOverview>
+        <Grid Margin="0,5,0,0">
+          <TextBlock x:Name="OldestDate" Style="{StaticResource Caption}"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <TextBlock x:Name="MatchPosition" Style="{StaticResource Caption}" ToolTip="{DynamicResource I18n.TrendNavigationHelp}"/>
+            <TextBlock x:Name="SpeedHint" Style="{StaticResource Caption}" Foreground="{StaticResource AccentText}"
+                       Margin="12,0,0,0" Visibility="Collapsed" IsHitTestVisible="False"/>
+          </StackPanel>
+          <TextBlock x:Name="NewestDate" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>
+        </Grid>
+      </StackPanel>
       <Border x:Name="LoadingState" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Surface}" Padding="12,8" CornerRadius="4" IsHitTestVisible="False" AutomationProperties.Name="{DynamicResource I18n.LoadingScores}">
         <StackPanel Orientation="Horizontal"><ContentControl Style="{StaticResource LoadingSpinner}" Margin="0,0,8,0"/><TextBlock Text="{DynamicResource I18n.Loading}" Foreground="{StaticResource Ink3}" VerticalAlignment="Center"/></StackPanel>
       </Border>

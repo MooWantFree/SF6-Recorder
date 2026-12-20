@@ -126,8 +126,16 @@ internal static class PresentationLayoutChecks
         }
         ((ListBox)settings.FindName("ReminderPresets")).SelectedIndex=4;Layout(settingsContent,settings.Width-16,680);Save(settingsContent,"settings.png");
         var scores=new ScoresView {FontFamily=history.FontFamily,FontSize=13};scores.Bind(archive);scores.Reload();
-        Layout(scores,716,650);Check(Grid.GetRow((UIElement)scores.FindName("ScoreFilters"))==1,"Narrow score views put filters below the statistics");
-        Layout(scores,976,650);Check(Grid.GetRow((UIElement)scores.FindName("ScoreFilters"))==0,"Wide score views put filters beside the statistics");
+        foreach(var width in new[]{716,976})
+        {
+            Layout(scores,width,650);
+            var metric=(ListBox)scores.FindName("ScoreMetric");
+            var rate=(TextBlock)scores.FindName("ScoreWinRate");
+            var origin=metric.TranslatePoint(new Point(),scores);
+            var rateCorner=rate.TranslatePoint(new Point(rate.ActualWidth,rate.ActualHeight),scores);
+            Check(origin.X>rateCorner.X && origin.Y<rateCorner.Y && origin.X+metric.ActualWidth<=width+1,
+                $"The LP/MR switch fits beside the statistics at {width} pixels");
+        }
         Save(scores,"scores-wide.png");
         Check(App.DataDirectory=="" && new System.Windows.Interop.WindowInteropHelper(settings).Handle==IntPtr.Zero,"Layout checks use only synthetic data and never open a native window");
         return count;

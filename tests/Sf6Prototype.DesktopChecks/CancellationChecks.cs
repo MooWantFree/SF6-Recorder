@@ -91,7 +91,7 @@ internal static class CancellationChecks
             ((ListBox)main.FindName("PageTabs")).SelectedIndex=1;
             var chart=(ScoreChart)scores.FindName("Chart");Call(scores,"Chart_PointInvoked",chart,chart.Points.First());
             Check(!first.Token.IsCancellationRequested && detail.Row?.Battle.ReplayId==chart.Points.First().ReplayId,"Score point detail and switching pages retain the active download");
-            ((ComboBox)scores.FindName("ScoreCount")).SelectedIndex=2;
+            Call(chart,"Zoom",0d,120);
             var queued=(Task)Call(main,"EnsureCurrentViewAsync")!;
             Check(!first.Token.IsCancellationRequested && !queued.IsCompleted,"A different score range waits behind the existing download instead of cancelling it");
             Check(((TextBlock)sync.ToolTip).Text.Contains("再次点击停止"),"The busy refresh tooltip advertises the click-to-stop action");

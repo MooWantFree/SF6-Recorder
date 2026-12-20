@@ -10,9 +10,13 @@ using System.Windows.Media.Animation;
 namespace Sf6Prototype;
 
 /// <summary>One match. Settled points show the post-match score; unsettled ones the recorded pre-match score.</summary>
-public record ChartPoint(string ReplayId, string Time, double Value, bool Connect, bool Settled, string Kind, string Caption);
+public record ChartPoint(string ReplayId, string Time, double Value, bool Connect, bool Settled, string Kind, string Caption)
+{
+    // Index in the ranked history, including matches without a visible LP/MR.
+    internal int MatchIndex { get; init; }
+}
 
-public sealed class ScoreChart : FrameworkElement
+public sealed partial class ScoreChart : FrameworkElement
 {
     public event EventHandler<ChartPoint>? PointInvoked;
     private IReadOnlyList<ChartPoint> _points = [];
@@ -53,18 +57,29 @@ public sealed class ScoreChart : FrameworkElement
         MouseLeave += (_, _) => ResetHover();
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible) { StopHighlight(); ResetHover(); }
+            if (!IsVisible) { CancelGesture(); StopHighlight(); ResetHover(); }
             else InvalidateVisual();
         };
         _tip.Opened += (_, _) => UiCapture.SaveLater(_tip, "ui-score-tooltip.png");
     }
-    private void ResetHover() { _hover = -1; _tip.IsOpen = false; Cursor = Cursors.Arrow; InvalidateVisual(); }
+    private void ResetHover() { _hover = -1; _tip.IsOpen = false; Cursor = _panning ? Cursors.SizeWE : Cursors.Arrow; InvalidateVisual(); }
     protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
     private Brush Res(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
     private int HitPoint(Point cursor)
     {
         var found = -1; var distance = 14d * 14;
-        for (var i = 0; i < _locations.Count; i++) { var d = (_locations[i] - cursor).LengthSquared; if (d < distance) { distance = d; found = i; } }
+        int lo=0,hi=_locations.Count;
+        while(lo<hi)
+        {
+            var mid=(lo+hi)/2;
+            if(_locations[mid].X<cursor.X-14) lo=mid+1;
+            else hi=mid;
+        }
+        for(var i=lo;i<_locations.Count && _locations[i].X<=cursor.X+14;i++)
+        {
+            var d=(_locations[i]-cursor).LengthSquared;
+            if(d<distance) { distance=d;found=i; }
+        }
         return found;
     }
     private void Invoke(int index)
@@ -75,7 +90,15 @@ public sealed class ScoreChart : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
-        var index = HitPoint(e.GetPosition(this)); Focus();
+        Focus();
+        var position=e.GetPosition(this);
+        if(_window.Count>0 && CaptureMouse())
+        {
+            BeginPan(position);
+            e.Handled=true;
+            return;
+        }
+        var index = HitPoint(position);
         if (index >= 0) { Invoke(index); e.Handled = true; }
     }
     protected override void OnKeyDown(KeyEventArgs e)
@@ -92,6 +115,7 @@ public sealed class ScoreChart : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if(_press!=null) { TrackPan(e.GetPosition(this)); return; }
         var found = HitPoint(e.GetPosition(this));
         Cursor = found >= 0 ? Cursors.Hand : Cursors.Arrow;
         if (found == _hover) return;
@@ -145,33 +169,18 @@ public sealed class ScoreChart : FrameworkElement
             dc.DrawLine(grid, new(left, y), new(right, y));
             var label = Text(v.ToString("N0"), ink3); dc.DrawText(label, new Point(left - 10 - label.Width, y - label.Height / 2));
         }
-        double X(int i) => _points.Count == 1 ? (left + right) / 2 : left + 14 + (right - left - 28) * i / (_points.Count - 1);
+        double X(int i) => _window.Count>1 ? FirstX+PlotWidth*(_points[i].MatchIndex-_window.Start)/(_window.Count-1) :
+            _points.Count == 1 ? (left + right) / 2 : left + 14 + (right - left - 28) * i / (_points.Count - 1);
         for (var i = 0; i < _points.Count; i++) _locations.Add(new(X(i), bottom - (bottom - top) * (_points[i].Value - low) / (high - low)));
-        // Fill each connected run separately; missing settlements/season boundaries stay disconnected.
-        var fill=new StreamGeometry();
-        using(var geometry=fill.Open())
-        {
-            var start=0;
-            for(var end=1;end<=_points.Count;end++)
-            {
-                if(end<_points.Count && _points[end].Connect) continue;
-                if(end-start>1)
-                {
-                    geometry.BeginFigure(new(_locations[start].X,bottom),true,true);
-                    for(var j=start;j<end;j++) geometry.LineTo(_locations[j],true,false);
-                    geometry.LineTo(new(_locations[end-1].X,bottom),true,false);
-                }
-                start=end;
-            }
-        }
-        fill.Freeze();
+        var trace=ScoreTrace.Build(_points,_locations,bottom);
         var style = OverlayStyle;
         var lineColor = style == null ? Res("Accent") : Res("Overlay" + style.LineColor);
+        var dense=_window.Count*5>PlotWidth;
+        var line = new Pen(lineColor,dense ? 1.4 : 2) { LineJoin = PenLineJoin.Round, StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round };
         if (style != null) dc.PushOpacity(0.12);
-        dc.DrawGeometry(style == null ? Res("ChartFill") : lineColor,null,fill);
+        dc.DrawGeometry(style == null ? Res("ChartFill") : lineColor,null,trace);
         if (style != null) dc.Pop();
-        var line = new Pen(lineColor, 2) { LineJoin = PenLineJoin.Round };
-        for (var i = 1; i < _points.Count; i++) if (_points[i].Connect) dc.DrawLine(line, _locations[i - 1], _locations[i]);
+        dc.DrawGeometry(null,line,trace);
         var halo = Res("ChartHalo"); var ring = new Pen(Res("Accent"), 1.5);
         var win = Res(style == null ? "Win" : "Overlay" + style.WinColor);
         var loss = Res(style == null ? "Loss" : "Overlay" + style.LossColor);
@@ -181,6 +190,7 @@ public sealed class ScoreChart : FrameworkElement
         {
             var p = _points[i]; var at = _locations[i]; var selected = p.ReplayId == _selectedReplay;
             var active=i==_hover || selected;
+            if(dense && !active) continue;
             var color = style != null || active ? p.Kind switch { "win" => win, "loss" => loss, _ => neutral } : lineColor;
             if (style == null && active) dc.DrawEllipse(halo, null, at, 11, 11);
             if (style == null && selected) dc.DrawEllipse(null, ring, at, 7, 7);
@@ -208,10 +218,18 @@ public sealed class ScoreChart : FrameworkElement
         }
         if (sparkline) return;
         string? lastDate = null; var lastX = double.NegativeInfinity;
+        var showTime = Compact || _points[0].Time[..10]==_points[^1].Time[..10];
+        var years=!showTime && _points[0].Time[..4]!=_points[^1].Time[..4];
+        var months=years &&
+            DateTime.TryParseExact(_points[0].Time,"yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var from) &&
+            DateTime.TryParseExact(_points[^1].Time,"yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var to) &&
+            (to-from).TotalDays>180;
         for (var i = 0; i < _points.Count; i++)
         {
-            var date = Compact ? _points[i].Time.Substring(11,5) : _points[i].Time.Substring(5, 5).Replace('-', '/');
-            if (date == lastDate || _locations[i].X - lastX < 48) continue;
+            if(_locations[i].X-lastX<(years ? (months ? 64 : 84) : 48)) continue;
+            var time=_points[i].Time;
+            var date = showTime ? time.Substring(11,5) : years ? time[..(months ? 7 : 10)].Replace('-', '/') : time.Substring(5,5).Replace('-', '/');
+            if(date==lastDate) continue;
             var label = Text(date, ink3); dc.DrawText(label, new Point(Math.Clamp(_locations[i].X - label.Width / 2, left, right - label.Width), height - 16));
             lastDate = date; lastX = _locations[i].X;
         }

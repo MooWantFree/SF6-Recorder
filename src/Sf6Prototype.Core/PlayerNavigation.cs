@@ -26,9 +26,10 @@ public sealed record HistoryViewState
     public double ScrollOffset { get; init; }
     public IReadOnlyList<string> VisibleReplays { get; init; }=[];
 }
-public sealed record ScoresViewState(int? CharacterId=null,bool ShowMr=false,int Count=20,string? SelectedReplay=null,DateTime? Start=null,DateTime? End=null)
+public sealed record ScoresViewState(int? CharacterId=null,bool ShowMr=false,int Count=20,string? SelectedReplay=null)
 {
     public bool UseRankDefault { get; init; } = CharacterId == null;
+    public string? EndReplay { get; init; }
 }
 public sealed record PlayerViewState
 {

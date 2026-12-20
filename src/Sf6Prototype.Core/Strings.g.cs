@@ -194,11 +194,8 @@ public static class Strings
     public static string InvalidUserCode => Localization.Get(nameof(InvalidUserCode));
     public static string LanguageLabel => Localization.Get(nameof(LanguageLabel));
     public static string LanguageSaveFailed => Localization.Get(nameof(LanguageSaveFailed));
-    public static string LastFifty => Localization.Get(nameof(LastFifty));
-    public static string LastHundred => Localization.Get(nameof(LastHundred));
     public static string LastMonth => Localization.Get(nameof(LastMonth));
     public static string LastSignIn => Localization.Get(nameof(LastSignIn));
-    public static string LastTwenty => Localization.Get(nameof(LastTwenty));
     public static string LatestScore => Localization.Get(nameof(LatestScore));
     public static string Loading => Localization.Get(nameof(Loading));
     public static string LoadingCharacterRanks => Localization.Get(nameof(LoadingCharacterRanks));
@@ -231,10 +228,10 @@ public static class Strings
     public static string MatchesSuffix => Localization.Get(nameof(MatchesSuffix));
     public static string MatchInfo => Localization.Get(nameof(MatchInfo));
     public static string MatchList => Localization.Get(nameof(MatchList));
-    public static string MatchQuantity => Localization.Get(nameof(MatchQuantity));
     public static string MatchSuffix => Localization.Get(nameof(MatchSuffix));
     public static string MatchSummary => Localization.Get(nameof(MatchSummary));
     public static string Maximize => Localization.Get(nameof(Maximize));
+    public static string MergedOverviewHelp => Localization.Get(nameof(MergedOverviewHelp));
     public static string MeSuffix => Localization.Get(nameof(MeSuffix));
     public static string Minimize => Localization.Get(nameof(Minimize));
     public static string MinimizeToTray => Localization.Get(nameof(MinimizeToTray));
@@ -330,6 +327,8 @@ public static class Strings
     public static string OverlayWhite => Localization.Get(nameof(OverlayWhite));
     public static string OverlayWinColor => Localization.Get(nameof(OverlayWinColor));
     public static string OverlayWindowTab => Localization.Get(nameof(OverlayWindowTab));
+    public static string OverviewFineSpeed => Localization.Get(nameof(OverviewFineSpeed));
+    public static string OverviewLiftHint => Localization.Get(nameof(OverviewLiftHint));
     public static string PageNotVerified => Localization.Get(nameof(PageNotVerified));
     public static string Pages => Localization.Get(nameof(Pages));
     public static string PagesReadSuffix => Localization.Get(nameof(PagesReadSuffix));
@@ -448,6 +447,9 @@ public static class Strings
     public static string SavingRecords => Localization.Get(nameof(SavingRecords));
     public static string ScoreEstimateExplanation => Localization.Get(nameof(ScoreEstimateExplanation));
     public static string ScoreNavigationTitle => Localization.Get(nameof(ScoreNavigationTitle));
+    public static string ScoreOverview => Localization.Get(nameof(ScoreOverview));
+    public static string ScoreOverviewHelp => Localization.Get(nameof(ScoreOverviewHelp));
+    public static string ScorePosition => Localization.Get(nameof(ScorePosition));
     public static string Scores => Localization.Get(nameof(Scores));
     public static string ScoresReady => Localization.Get(nameof(ScoresReady));
     public static string ScoreType => Localization.Get(nameof(ScoreType));
@@ -620,6 +622,7 @@ public static class Strings
     public static string ThreeSeconds => Localization.Get(nameof(ThreeSeconds));
     public static string Time => Localization.Get(nameof(Time));
     public static string TooManyRequests => Localization.Get(nameof(TooManyRequests));
+    public static string TrendNavigationHelp => Localization.Get(nameof(TrendNavigationHelp));
     public static string TwelveHours => Localization.Get(nameof(TwelveHours));
     public static string TwentyMinutes => Localization.Get(nameof(TwentyMinutes));
     public static string TwoSeconds => Localization.Get(nameof(TwoSeconds));

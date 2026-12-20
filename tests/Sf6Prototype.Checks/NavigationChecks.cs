@@ -19,7 +19,7 @@ public static class NavigationChecks
                 Start=new(2026,11,1), End=new(2026,11,12), SelectedReplay="R51",
                 Anchor=new("R50",-12.5), ScrollOffset=2534.25, VisibleReplays=loaded
             },
-            Scores=new(16,true,100,"MR42",new(2026,11,1),new(2026,11,10)), PageIndex=1, DetailReplay="R49"
+            Scores=new(16,true,100,"MR42") {EndReplay="MR55"}, PageIndex=1, DetailReplay="R49"
         };
         navigation.RememberView(saved); navigation.Visit(guest); loaded.Add("R52");
         Check(navigation.Category=="" && navigation.View.History.Anchor==null,"A new player starts with a fresh history view");

@@ -484,20 +484,11 @@
   <data name="LanguageLabel" xml:space="preserve">
     <value>語言 (Language)</value>
   </data>
-  <data name="LastFifty" xml:space="preserve">
-    <value>最近 50 場</value>
-  </data>
-  <data name="LastHundred" xml:space="preserve">
-    <value>最近 100 場</value>
-  </data>
   <data name="LastMonth" xml:space="preserve">
     <value>上個月</value>
   </data>
-  <data name="LastTwenty" xml:space="preserve">
-    <value>最近 20 場</value>
-  </data>
   <data name="LatestScore" xml:space="preserve">
-    <value>最新分數</value>
+    <value>結束分數</value>
   </data>
   <data name="Loading" xml:space="preserve">
     <value>載入中</value>
@@ -558,9 +549,6 @@
   </data>
   <data name="MatchList" xml:space="preserve">
     <value>戰績列表</value>
-  </data>
-  <data name="MatchQuantity" xml:space="preserve">
-    <value>對戰場數</value>
   </data>
   <data name="MatchSummary" xml:space="preserve">
     <value>{0} 場 · {1} 勝 {2} 負</value>
@@ -1535,4 +1523,25 @@
   <data name="StatsWall" xml:space="preserve"><value>牆角：過去100戰的平均</value></data>
   <data name="StatsCriticalArt" xml:space="preserve"><value>CA</value></data>
   <data name="StatsTimes" xml:space="preserve"><value>{0}次</value></data>
+  <data name="ScoreOverview" xml:space="preserve">
+    <value>本機排名賽走勢</value>
+  </data>
+  <data name="ScoreOverviewHelp" xml:space="preserve">
+    <value>點選定位，拖曳框選或平移。往上拖曳越高，調整越精細，也可按住 Shift 減速。左右鍵平移，Shift 調整起點，Ctrl 調整終點。</value>
+  </data>
+  <data name="MergedOverviewHelp" xml:space="preserve">
+    <value>拖曳滑塊時，越往上越精細。按住 Shift 減速 · 主圖滾輪向上放大，向下縮小</value>
+  </data>
+  <data name="OverviewLiftHint" xml:space="preserve">
+    <value>↑ 越往上拖，調整越精細</value>
+  </data>
+  <data name="OverviewFineSpeed" xml:space="preserve">
+    <value>微調 · 速度 {0}</value>
+  </data>
+  <data name="ScorePosition" xml:space="preserve">
+    <value>第 {0}–{1} 場 / 共 {2} 場  ·  已選 {3} 場</value>
+  </data>
+  <data name="TrendNavigationHelp" xml:space="preserve">
+    <value>滾輪縮放，拖曳平移。點選對戰或用左右鍵查看詳情。</value>
+  </data>
 </root>

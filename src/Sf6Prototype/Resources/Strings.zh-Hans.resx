@@ -484,20 +484,11 @@
   <data name="LanguageLabel" xml:space="preserve">
     <value>语言 (Language)</value>
   </data>
-  <data name="LastFifty" xml:space="preserve">
-    <value>最近 50 场</value>
-  </data>
-  <data name="LastHundred" xml:space="preserve">
-    <value>最近 100 场</value>
-  </data>
   <data name="LastMonth" xml:space="preserve">
     <value>上个月</value>
   </data>
-  <data name="LastTwenty" xml:space="preserve">
-    <value>最近 20 场</value>
-  </data>
   <data name="LatestScore" xml:space="preserve">
-    <value>最新分数</value>
+    <value>结束分数</value>
   </data>
   <data name="Loading" xml:space="preserve">
     <value>加载中</value>
@@ -558,9 +549,6 @@
   </data>
   <data name="MatchList" xml:space="preserve">
     <value>战绩列表</value>
-  </data>
-  <data name="MatchQuantity" xml:space="preserve">
-    <value>对局数量</value>
   </data>
   <data name="MatchSummary" xml:space="preserve">
     <value>{0} 场 · {1} 胜 {2} 负</value>
@@ -1535,4 +1523,25 @@
   <data name="StatsWall" xml:space="preserve"><value>版边：过去平均100战</value></data>
   <data name="StatsCriticalArt" xml:space="preserve"><value>终极必杀技</value></data>
   <data name="StatsTimes" xml:space="preserve"><value>{0}次</value></data>
+  <data name="ScoreOverview" xml:space="preserve">
+    <value>本地排位走势</value>
+  </data>
+  <data name="ScoreOverviewHelp" xml:space="preserve">
+    <value>点击定位，拖动框选或平移。向上拖动越高，调节越精细，也可按住 Shift 减速。左右键平移，Shift 调起点，Ctrl 调终点。</value>
+  </data>
+  <data name="MergedOverviewHelp" xml:space="preserve">
+    <value>拖动滑块时，越往上越精细。按住 Shift 减速 · 主图滚轮向上放大，向下缩小</value>
+  </data>
+  <data name="OverviewLiftHint" xml:space="preserve">
+    <value>↑ 越往上拖，调节越精细</value>
+  </data>
+  <data name="OverviewFineSpeed" xml:space="preserve">
+    <value>微调 · 速度 {0}</value>
+  </data>
+  <data name="ScorePosition" xml:space="preserve">
+    <value>第 {0}–{1} 场 / 共 {2} 场  ·  已选 {3} 场</value>
+  </data>
+  <data name="TrendNavigationHelp" xml:space="preserve">
+    <value>滚轮缩放，拖动平移。点击对局或用左右键查看详情。</value>
+  </data>
 </root>
