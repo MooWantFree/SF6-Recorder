@@ -7,6 +7,11 @@ public sealed class DailyProfileRefresh(ProfileCache profiles,string owner,DateT
 {
     public bool Required {get;}=IsDue(profiles.Profile(owner)?.DailyRefreshedAt,startedAt,timeZone ?? TimeZoneInfo.Local);
     private bool _avatarUpdated;
+    internal void SaveVerifiedScores(BattlePager pager,bool cached=false)
+    {
+        if(pager.Owner==owner && (cached || pager.RankHeadFetched) && profiles.Scores(owner) is {Characters:not null} scores)
+            pager.SaveProfileScores(scores,cached);
+    }
     public static DateOnly Day(DateTimeOffset at,TimeZoneInfo timeZone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at,timeZone).DateTime.AddHours(-6));
     public static bool IsDue(DateTimeOffset? previous,DateTimeOffset at,TimeZoneInfo timeZone) =>

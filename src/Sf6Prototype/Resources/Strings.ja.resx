@@ -924,7 +924,7 @@
     <value>戦績を保存中</value>
   </data>
   <data name="ScoreEstimateExplanation" xml:space="preserve">
-    <value>公式サイトの現在スコアから算出</value>
+    <value>対戦後に保存した公式サイトのキャラクタースコアから推定</value>
   </data>
   <data name="ScoreNavigationTitle" xml:space="preserve">
     <value>{0} - 推移 - {1}</value>

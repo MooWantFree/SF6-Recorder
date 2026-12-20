@@ -924,7 +924,7 @@
     <value>正在保存战绩</value>
   </data>
   <data name="ScoreEstimateExplanation" xml:space="preserve">
-    <value>按官网当前分数计算</value>
+    <value>根据赛后保存的官网角色分数估算</value>
   </data>
   <data name="ScoreNavigationTitle" xml:space="preserve">
     <value>{0} - 趋势 - {1}</value>

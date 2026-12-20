@@ -3,7 +3,8 @@ namespace Sf6Prototype;
 public static class ScoreCalculator
 {
     public static List<ScorePoint> Calculate(IEnumerable<Battle> rows, CurrentScores? current = null,
-        bool settlementsComplete = true, IReadOnlyDictionary<string,string>? links = null)
+        bool settlementsComplete = true, IReadOnlyDictionary<string,string>? links = null,
+        IReadOnlyDictionary<string,ProfileScore>? profiles = null)
     {
         if(!settlementsComplete) return rows.Where(b=>b.Category=="rank").OrderBy(b=>b.PlayedAt).ThenBy(b=>b.ReplayId)
             .Select(b=>new ScorePoint(b.PlayedAt,b.Time,b.Lp,b.Mr,null,null,b.ReplayId)).ToList();
@@ -15,19 +16,26 @@ public static class ScoreCalculator
             {
                 var b=ordered[i];var next=i+1<ordered.Count ? ordered[i+1] : null;
                 var linked=next!=null && (links==null || links.TryGetValue(b.ReplayId,out var id) && id==next.ReplayId);
-                result.Add(Point(b,next,linked,current));
+                result.Add(Point(b,next,linked,current,profiles?.GetValueOrDefault(b.ReplayId)));
             }
         }
         return result.OrderBy(p=>p.PlayedAt).ThenBy(p=>p.ReplayId).ToList();
     }
-    internal static ScorePoint Point(Battle b,Battle? next,bool linked,CurrentScores? current)
+    internal static ScorePoint Point(Battle b,Battle? next,bool linked,CurrentScores? current,ProfileScore? saved=null)
     {
-        if(next!=null) return new(b.PlayedAt,b.Time,b.Lp,b.Mr,linked ? LpDelta(b.Lp,next.Lp) : null,
-            linked ? MrDelta(b,next.Mr,next.Season) : null,b.ReplayId);
-        var now=current!=null && current.FetchedAt.ToUnixTimeSeconds()>b.PlayedAt
+        if(next!=null && linked) return new(b.PlayedAt,b.Time,b.Lp,b.Mr,LpDelta(b.Lp,next.Lp),
+            MrDelta(b,next.Mr,next.Season),b.ReplayId);
+        // A later import may reveal a match already played when the profile was read.
+        if(saved!=null && (saved.Rank.CharacterId!=b.CharacterId || saved.FetchedAt<=b.PlayedAt ||
+            next!=null && saved.FetchedAt>=next.PlayedAt)) saved=null;
+        var now=next==null && current!=null && current.FetchedAt.ToUnixTimeSeconds()>b.PlayedAt &&
+            (saved==null || current.FetchedAt.ToUnixTimeSeconds()>=saved.FetchedAt)
             ? current.Characters.FirstOrDefault(c=>c.CharacterId==b.CharacterId && c.Lp>=0) : null;
-        int? lp=LpDelta(b.Lp,now?.Lp),mr=Plausible(b,now==null ? null : MrDelta(b,now.Mr,current!.Season));
-        return new(b.PlayedAt,b.Time,b.Lp,b.Mr,lp,mr,b.ReplayId,lp!=null || mr!=null);
+        var rank=now ?? saved?.Rank;
+        var lp=LpDelta(b.Lp,rank?.Lp);
+        var mr=Plausible(b,MrDelta(b,rank?.Mr,now!=null ? current!.Season : saved?.Season));
+        var estimated=lp!=null || mr!=null;
+        return new(b.PlayedAt,b.Time,b.Lp,b.Mr,lp,mr,b.ReplayId,estimated) {ProfileRank=estimated ? rank : null};
     }
     private static int? LpDelta(int? before,int? after)
     {

@@ -104,6 +104,7 @@ public record CharacterSummary(string Character, int CharacterId, int Count, int
 // Lp/Mr are the official pre-match values; deltas are this match's settlement.
 public record ScorePoint(long PlayedAt, string Time, int? Lp, int? Mr, int? LpDelta, int? MrDelta, string ReplayId, bool Estimated = false)
 {
+    public CharacterRank? ProfileRank { get; init; }
     public int? LpAfter => Lp + LpDelta;
     public int? MrAfter => Mr > 0 ? Mr + MrDelta : null;
     public string LpChange => LpDelta?.ToString("+0;−0;0") ?? "—";

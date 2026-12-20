@@ -5,7 +5,7 @@ namespace Sf6Prototype;
 
 public sealed partial class BattleStore
 {
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
     private void InitializeSchema()
     {
         using var db = Open();
@@ -79,6 +79,14 @@ public sealed partial class BattleStore
         // A covering read index avoids scanning archived raw JSON for list totals/order.
         // Version 5 changes no rows, columns or serialized battle fields.
         Migrate(5, "CREATE INDEX IF NOT EXISTS ix_battles_history ON battles(owner_id,played_at DESC,replay_id,category,character,outcome)");
+        Migrate(6, """
+            CREATE TABLE IF NOT EXISTS profile_scores (
+              owner_id TEXT NOT NULL, replay_id TEXT NOT NULL, character_id INTEGER NOT NULL,
+              fetched_at INTEGER NOT NULL, season INTEGER NOT NULL, lp INTEGER NOT NULL CHECK(lp>=0),
+              mr INTEGER, league_rank INTEGER, master_league INTEGER, ranking INTEGER,
+              PRIMARY KEY(owner_id,replay_id),
+              FOREIGN KEY(owner_id,replay_id) REFERENCES battles(owner_id,replay_id));
+            """);
         transaction.Commit();
     }
 }

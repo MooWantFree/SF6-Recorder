@@ -924,7 +924,7 @@
     <value>正在儲存戰績</value>
   </data>
   <data name="ScoreEstimateExplanation" xml:space="preserve">
-    <value>依官網目前分數計算</value>
+    <value>依賽後儲存的官網角色分數估算</value>
   </data>
   <data name="ScoreNavigationTitle" xml:space="preserve">
     <value>{0} - 趨勢 - {1}</value>

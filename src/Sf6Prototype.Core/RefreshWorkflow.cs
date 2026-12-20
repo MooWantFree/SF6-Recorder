@@ -50,6 +50,7 @@ public static class RefreshWorkflow
             {
                 callbacks.BeforeProfile(duringPaging);
                 var images = await daily!.RefreshPlayAsync(source,token,captureScores:pager!.RankHeadFetched);
+                daily.SaveVerifiedScores(pager);
                 token.ThrowIfCancellationRequested(); callbacks.ImagesReady(images);
                 return true;
             }
@@ -73,6 +74,7 @@ public static class RefreshWorkflow
             if (validate) { callbacks.BeforeValidation(); await source.ValidateAsync(token); }
             token.ThrowIfCancellationRequested();
             var plan = await prepare(); pager = plan.Pager; daily = plan.Profile;
+            daily?.SaveVerifiedScores(pager,cached:true);
             pager.ProgressChanged += Progress;
             if (daily?.Required == true)
             {

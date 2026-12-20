@@ -37,12 +37,14 @@ public static class DatabaseTransferChecks
         var incomingPath=FileAt("incoming.sqlite");var incoming=new BattleStore(incomingPath);
         var newer=Game("newer",400,10300);var foreign=Game("foreign",500,12000,other);
         incoming.SavePage([current with {Lp=99999},newer,foreign]);incoming.SaveRankLinks(owner,[newer,current],new());
+        incoming.SaveProfileScores(owner,new(DateTimeOffset.FromUnixTimeSeconds(420),1,[new(1,"RYU",10350,null,24,null)]),[newer]);
         incoming.CompleteCategory(owner,"rank","newer");
         incoming.CompleteCategory(owner,"","newer");incoming.CompleteCategory(owner,"all-sync","newer");
         var portable=FileAt("portable.sqlite");await DatabaseTransfer.BackupAsync(incomingPath,portable);
         var beforeHash=SHA256.HashData(File.ReadAllBytes(portable));
         var result=await DatabaseTransfer.ImportAsync(portable,livePath,FileAt("Backups"));
         Check(result.Added==2 && result.Existing==1,"Import merges all players and deduplicates by owner and replay");
+        Check(store.ProfileScores(owner)["newer"].Rank.Lp==10350,"Profile settlements survive backup and import");
         Check(store.Query(new(owner)).Single(b=>b.ReplayId=="current").Lp==10100,"Existing match details win on duplicate imports");
         Check(store.Query(new(other)).Single().ReplayId=="foreign" && store.Query(new(owner)).Count==4,"Import retains current history while adding other account archives");
         Check(store.ScoreLinks(owner)["old"]=="current" && store.ScoreLinks(owner)["current"]=="newer","Existing and missing imported score links coexist without inventing extra links");
@@ -65,6 +67,10 @@ public static class DatabaseTransferChecks
         using(var db=new SqliteConnection(new SqliteConnectionStringBuilder {DataSource=wrong,Pooling=false}.ToString()))
         {db.Open();using var cmd=db.CreateCommand();cmd.CommandText="UPDATE battles SET data_json=json_set(data_json,'$.OwnerId','1111111111')";cmd.ExecuteNonQuery();}
         await Fails<InvalidDataException>(()=>DatabaseTransfer.ImportAsync(wrong,livePath,FileAt("Backups")),"A mismatch between serialized and indexed identities is rejected before merging");
+        var stale=FileAt("stale.sqlite");await DatabaseTransfer.BackupAsync(portable,stale);
+        using(var db=new SqliteConnection(new SqliteConnectionStringBuilder {DataSource=stale,Pooling=false}.ToString()))
+        {db.Open();using var cmd=db.CreateCommand();cmd.CommandText="UPDATE profile_scores SET fetched_at=399";cmd.ExecuteNonQuery();}
+        await Fails<InvalidDataException>(()=>DatabaseTransfer.ImportAsync(stale,livePath,FileAt("Backups")),"A pre-match profile cannot be imported as a settlement");
         var future=FileAt("future.sqlite");await DatabaseTransfer.BackupAsync(portable,future);
         using(var db=new SqliteConnection(new SqliteConnectionStringBuilder {DataSource=future,Pooling=false}.ToString()))
         {db.Open();using var cmd=db.CreateCommand();cmd.CommandText="PRAGMA user_version=999";cmd.ExecuteNonQuery();}

@@ -101,6 +101,36 @@ internal static class ArchiveSnapshotChecks
         Check(chart.Unit=="MR","A different Master character gets its own rank default");
         scores.Reload(manual);
         Check(chart.Unit=="LP" && scores.Range.CharacterId==2,"Restoring navigation also restores the manual metric");
+
+        var db=Path.Combine(root,"gap.sqlite");
+        var history=new BattleStore(db);
+        var before=Row("before",1000,10000);
+        var head=Row("captured",1100,10050);
+        var after=Row("after",1300,10200);
+        history.SavePage([before,head]);
+        history.SaveRankLinks(owner,[head,before],new());
+        var saved=new CurrentScores(DateTimeOffset.FromUnixTimeSeconds(1110),1,[new(1,"RYU",10100,1515,24,null)]);
+        history.SaveProfileScores(owner,saved,[head,before]);
+        history.SavePage([after]);
+        history.SaveProfileScores(owner,saved with {FetchedAt=DateTimeOffset.FromUnixTimeSeconds(1400),
+            Characters=[new(1,"RYU",10250,1530,25,null)]},[after]);
+        File.Delete(scoreFile);
+        var restored=new Archive(new BattleStore(db),new ProfileCache(root));
+        Complete(restored.PrepareAsync(owner,CancellationToken.None));restored.Load(owner);
+        Check(restored.Points["captured"] is {Estimated:true,LpDelta:50,MrDelta:10} &&
+            restored.Row(head).SettledRank?.LeagueRank==24 && restored.Points["after"].LpAfter==10250,
+            "Cold reads preserve the per-replay profile settlement and badge across a gap without the latest score file");
+        scores.Bind(restored);scores.Reload(new(1,false,20));
+        Check(chart.Points[1] is {Settled:true,Connect:true,Value:10100} && !chart.Points[2].Connect,
+            "The chart reaches the saved score but does not bridge an unverified gap");
+        restored.Store.SaveRankLinks(owner,[after,head],new());
+        restored.Load(owner);
+        Check(restored.Points["captured"] is {Estimated:false,LpDelta:150,MrDelta:15},
+            "A verified next replay supersedes an older estimate");
+        restored.Store.SavePage([Row("backfilled",1105,10080)]);
+        restored.Load(owner);
+        Check(restored.Points["captured"].LpDelta==null,
+            "A newly discovered game before the profile observation disqualifies the stale estimate");
         return count;
     }
 }

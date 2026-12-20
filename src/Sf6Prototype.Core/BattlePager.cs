@@ -31,6 +31,13 @@ public sealed class BattlePager
     private readonly Dictionary<string,Window> _windows=[];
     public string Owner { get; }
     public bool RankHeadFetched { get; private set; }
+    private IReadOnlyList<Battle> _rankHead=[];
+    internal void SaveProfileScores(CurrentScores scores,bool cached)
+    {
+        // Preserve the previous head before paging can replace it on the first sync after an upgrade.
+        var heads=cached ? _store.QuerySummaryPage(new(Owner,Category:"rank"),0,10) : _rankHead;
+        if(heads.Count>0) _store.SaveProfileScores(Owner,scores,heads);
+    }
     public bool IsPreparingInitial { get; private set; }
     public event Action<BattleLoadProgress>? ProgressChanged;
     public BattlePager(BattleStore store,string owner)
@@ -258,6 +265,7 @@ public sealed class BattlePager
     }
     public async Task<SyncResult> LoadMoreAsync(IBattleSource? source,string category,IReadOnlyList<Battle> filtered,CancellationToken token,Func<Task> pageSaved)
     {
+        RankHeadFetched=false;
         token.ThrowIfCancellationRequested();
         if(!HasMore(filtered,category)) return new(0,0,0);
         var window=_windows[category];
@@ -289,7 +297,11 @@ public sealed class BattlePager
         var signature=string.Join('|',page.Battles.Select(b=>b.ReplayId));
         if(page.Battles.Count>0 && !window.Signatures.Add(signature)) throw new InvalidDataException(Strings.DuplicateContent);
         if(window.NextPage==1) window.Head=page.Battles.FirstOrDefault()?.ReplayId;
-        if(window.NextPage==1 && (category=="rank" || category.Length==0 && page.Battles.Any(b=>b.Category=="rank"))) RankHeadFetched=true;
+        if(window.NextPage==1 && (category=="rank" || category.Length==0 && page.Battles.Any(b=>b.Category=="rank")))
+        {
+            RankHeadFetched=true;
+            _rankHead=page.Battles.Where(b=>b.Category=="rank").ToArray();
+        }
         var added=_store.SavePage(page.Battles);
         Diagnostics.Write("sync","page_saved",page:page.CurrentPage,category:category);
         var tail=window.Prefix.LastOrDefault();

@@ -10,14 +10,16 @@ public sealed class ScoreProjection
     private readonly Dictionary<int,List<Battle>> _characters=[];
     private readonly Dictionary<string,Battle> _rows=[];
     private Dictionary<string,string> _links=[];
+    private Dictionary<string,ProfileScore> _profiles=[];
     private Dictionary<string,ScorePoint> _points=[];
     private CurrentScores? _current;
     private string? _owner;
-    public Dictionary<string,ScorePoint> Update(string owner,IReadOnlyList<Battle> rows,CurrentScores? current,IReadOnlyDictionary<string,string> links)
+    public Dictionary<string,ScorePoint> Update(string owner,IReadOnlyList<Battle> rows,CurrentScores? current,IReadOnlyDictionary<string,string> links,
+        IReadOnlyDictionary<string,ProfileScore>? profiles=null)
     {
         lock(_gate)
         {
-            if(_owner!=owner) {_owner=owner;_rows.Clear();_characters.Clear();_links.Clear();_points=[];_current=null;}
+            if(_owner!=owner) {_owner=owner;_rows.Clear();_characters.Clear();_links.Clear();_profiles.Clear();_points=[];_current=null;}
             var affected=new HashSet<string>();var present=new HashSet<string>();
             void Remove(Battle old)
             {
@@ -41,6 +43,10 @@ public sealed class ScoreProjection
                 if(!_links.TryGetValue(link.Key,out var previous) || previous!=link.Value)affected.Add(link.Key);
             foreach(var link in _links)
                 if(!links.ContainsKey(link.Key))affected.Add(link.Key);
+            if(profiles!=null) foreach(var pair in profiles)
+                if(_profiles.GetValueOrDefault(pair.Key)!=pair.Value) affected.Add(pair.Key);
+            foreach(var id in _profiles.Keys)
+                if(profiles?.ContainsKey(id)!=true) affected.Add(id);
             var scoresChanged=_current?.FetchedAt!=current?.FetchedAt || _current?.Season!=current?.Season ||
                 !(_current?.Characters ?? []).SequenceEqual(current?.Characters ?? []);
             if(scoresChanged) foreach(var list in _characters.Values)if(list.Count>0)affected.Add(list[0].ReplayId);
@@ -53,9 +59,9 @@ public sealed class ScoreProjection
                     var list=_characters[row.CharacterId];var index=list.BinarySearch(row,Order);
                     var next=index>0 ? list[index-1] : null;
                     var linked=next!=null && links.TryGetValue(id,out var known) && known==next.ReplayId;
-                    points[id]=ScoreCalculator.Point(row,next,linked,current);
+                    points[id]=ScoreCalculator.Point(row,next,linked,current,profiles?.GetValueOrDefault(id));
                 }
-                _points=points;_links=new(links);
+                _points=points;_links=new(links);_profiles=profiles==null ? [] : new(profiles);
             }
             _current=current;return _points;
         }

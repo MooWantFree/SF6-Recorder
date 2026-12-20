@@ -87,7 +87,20 @@ public static class DatabaseTransfer
                 (hasPending ? " WHERE NOT EXISTS(SELECT 1 FROM incoming.sync_pending p WHERE p.owner_id=s.owner_id AND p.category=s.category)" : "");
             cmd.ExecuteNonQuery();
             cmd.CommandText="PRAGMA incoming.user_version";
-            if(Convert.ToInt32(cmd.ExecuteScalar())>=4)
+            var incomingVersion=Convert.ToInt32(cmd.ExecuteScalar());
+            if(incomingVersion>=6)
+            {
+                cmd.CommandText="""
+                    INSERT OR IGNORE INTO profile_scores
+                    SELECT p.* FROM incoming.profile_scores p
+                    JOIN incoming.battles a USING(owner_id,replay_id)
+                    JOIN main.battles b USING(owner_id,replay_id)
+                    WHERE b.category='rank' AND b.character_id=p.character_id AND a.played_at=b.played_at
+                      AND a.lp IS b.lp AND a.mr IS b.mr;
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+            if(incomingVersion>=4)
             {
                 cmd.CommandText="SELECT name,color FROM incoming.tags ORDER BY color,name";
                 var labels=new List<MatchTag>();
@@ -132,6 +145,7 @@ public static class DatabaseTransfer
             ["sync_state"]=["owner_id","category","frontier_id","completed_at"]
         };
         if(version>=4) {schemas["tags"]=["name","color"];schemas["battle_tags"]=["owner_id","replay_id","tag_name"];}
+        if(version>=6) schemas["profile_scores"]=["owner_id","replay_id","character_id","fetched_at","season","lp","mr","league_rank","master_league","ranking"];
         foreach(var (table,columns) in schemas)
         {
             cmd.CommandText="SELECT sql FROM sqlite_master WHERE type='table' AND name=$name";
@@ -172,6 +186,21 @@ public static class DatabaseTransfer
             WHERE b.replay_id IS NULL OR s.character_id IS NOT b.character_id OR s.played_at IS NOT b.played_at OR s.lp IS NOT b.lp OR s.mr IS NOT b.mr;
             """;
         if(Convert.ToInt64(cmd.ExecuteScalar())!=0) throw new InvalidDataException(Strings.BackupScoresInconsistent);
+        if(version>=6)
+        {
+            cmd.CommandText="""
+                SELECT COUNT(*) FROM profile_scores p LEFT JOIN battles b USING(owner_id,replay_id)
+                WHERE b.replay_id IS NULL OR b.category<>'rank' OR p.character_id IS NOT b.character_id
+                  OR typeof(p.fetched_at)<>'integer' OR p.fetched_at<=b.played_at OR p.fetched_at>253402300799
+                  OR typeof(p.lp)<>'integer' OR p.lp NOT BETWEEN 0 AND 2147483647
+                  OR (p.mr IS NOT NULL AND (typeof(p.mr)<>'integer' OR p.mr NOT BETWEEN -2147483648 AND 2147483647))
+                  OR (p.league_rank IS NOT NULL AND (typeof(p.league_rank)<>'integer' OR p.league_rank NOT BETWEEN -2147483648 AND 2147483647))
+                  OR (p.master_league IS NOT NULL AND (typeof(p.master_league)<>'integer' OR p.master_league NOT BETWEEN -2147483648 AND 2147483647))
+                  OR (p.ranking IS NOT NULL AND (typeof(p.ranking)<>'integer' OR p.ranking NOT BETWEEN -2147483648 AND 2147483647))
+                  OR typeof(p.season)<>'integer' OR p.season NOT BETWEEN -2147483648 AND 2147483647;
+                """;
+            if(Convert.ToInt64(cmd.ExecuteScalar())!=0) throw new InvalidDataException(Strings.BackupScoresInconsistent);
+        }
         cmd.CommandText="""
             SELECT COUNT(*) FROM score_links s
             LEFT JOIN battles a ON a.owner_id=s.owner_id AND a.replay_id=s.replay_id

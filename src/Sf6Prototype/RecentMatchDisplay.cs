@@ -27,7 +27,7 @@ public sealed record RecentMatchDisplay(string Character, string Unit, string Hi
             var estimate=delta!=null && p.Estimated ? "\n"+ScoreDisplay.EstimateExplanation : "";
             chart.Add(new(b.ReplayId,p.Time[..16],sample.Value,sample.Settled && previousSettled,sample.Settled,Kinds.Of(b.Outcome),
                 $"{Localization.Outcome(b.Outcome)} {b.Score}  ·  {change}  ·  {b.Opponent}{estimate}"));
-            previousSettled=sample.Settled;
+            previousSettled=sample.Settled && !p.Estimated;
         }
         var latest = summary.Samples.LastOrDefault();
         var hasLatest = latest != null && latest.Battle.ReplayId == summary.Matches.LastOrDefault()?.ReplayId;

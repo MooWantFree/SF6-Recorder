@@ -44,7 +44,7 @@ public sealed class Archive(BattleStore store, ProfileCache profiles)
             var revision=store.ReadRevision;
             var rows=store.QuerySummaries(new(owner));var current=profiles.Scores(owner);
             var links=store.ScoreLinks(owner);var tags=store.TagsFor(owner);
-            var points=_scoreProjection.Update(owner,rows,current,links);
+            var points=_scoreProjection.Update(owner,rows,current,links,store.ProfileScores(owner));
             token.ThrowIfCancellationRequested();
             return new Prepared(owner,revision,rows,current,links,points,tags);
         },token);
@@ -75,7 +75,7 @@ public sealed class Archive(BattleStore store, ProfileCache profiles)
             _loadedRevision=store.ReadRevision;
         }
         if(changed || scoresChanged)
-            _nativePoints=prepared?.Points ?? _scoreProjection.Update(owner,All,Current,_scoreLinks);
+            _nativePoints=prepared?.Points ?? _scoreProjection.Update(owner,All,Current,_scoreLinks,store.ProfileScores(owner));
         Points=_nativePoints;Tags=_nativeTags;
         if (refreshImages) _images.Clear();
     }
@@ -108,9 +108,9 @@ public sealed class Archive(BattleStore store, ProfileCache profiles)
         CharacterRank? settledRank=null;
         if(point?.LpAfter!=null)
         {
-            if(_scoreLinks.TryGetValue(b.ReplayId,out var nextId) && _battles.TryGetValue(nextId,out var next))
+            if(point.Estimated) settledRank=point.ProfileRank;
+            else if(_scoreLinks.TryGetValue(b.ReplayId,out var nextId) && _battles.TryGetValue(nextId,out var next))
                 settledRank=new(b.CharacterId,b.Character,next.Lp,next.Mr,next.LeagueRank,next.MasterLeague,next.MasterRatingRanking);
-            else if(point.Estimated) settledRank=Current?.Characters.FirstOrDefault(c=>c.CharacterId==b.CharacterId);
         }
         var pick=b.OpponentPick;
         var rivalId=pick?.Id ?? b.OpponentCharacterId;

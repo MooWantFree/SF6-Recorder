@@ -57,15 +57,24 @@ public static class RefreshWorkflowChecks
                 "Validation and avatar discovery precede paging; verified ranked heads capture scores once before history completes");
             source.LateActivity();Check(requests==1,"A completed workflow detaches request observers");
             Check(profiles.Scores(source.AccountId)?.Characters.Single().Lp==12050,"Completed rank reads capture current scores");
+            Check(store.ProfileScores(source.AccountId)["fixture"].Rank.Lp==12050,
+                "The verified head retains its profile score in the battle archive");
             var later=new DailyProfileRefresh(profiles,source.AccountId,DateTimeOffset.UtcNow);source.Calls.Clear();
             var profileBefore=File.ReadAllText(Path.Combine(directory,"profile-"+source.AccountId+".json"));
             var charactersBefore=File.ReadAllText(Path.Combine(directory,"characters.json"));
             var scoreFile=Path.Combine(directory,"scores-"+source.AccountId+".json");
             File.WriteAllText(scoreFile,JsonSerializer.Serialize(profiles.Scores(source.AccountId)! with {FetchedAt=DateTimeOffset.FromUnixTimeSeconds(1001)}));
+            // Simulate an upgrade with only the old JSON cache and an archived replay.
+            store=new BattleStore(Path.Combine(directory,"upgraded.sqlite"));
+            store.SavePage(source.Battles);
+            store.CompleteCategory(source.AccountId,BattlePager.AccountBoundary,"fixture");
             source.Battles.Insert(0,source.Battles[0] with {ReplayId="latest",PlayedAt=1120,Lp=12050,MyRounds=1,OpponentRounds=2});
             source.CurrentLp=11930;
             await RefreshWorkflow.RunAsync(source,false,()=>Task.FromResult(new RefreshPlan(new(store,source.AccountId),RefreshMode.Account,Profile:later)),callbacks,automatic,CancellationToken.None);
             Check(!later.Required && source.Calls.SequenceEqual(["page","play","loaded"]),"Same-day rank refresh reads current scores after the saved battle without waiting for history completion or repeating daily metadata");
+            var persisted=store.ProfileScores(source.AccountId);
+            Check(persisted["fixture"].Rank.Lp==12050 && persisted["latest"].Rank.Lp==11930,
+                "A same-day profile refresh preserves the previous replay's score");
             var settled=ScoreCalculator.Calculate(store.Query(new(source.AccountId)),profiles.Scores(source.AccountId),links:store.ScoreLinks(source.AccountId));
             Check(settled.Last() is {ReplayId:"latest",LpDelta:-120,LpAfter:11930},"A second match on the same day settles from fresh official scores at the inclusive -120 boundary");
             Check(images==2 && profileBefore==File.ReadAllText(Path.Combine(directory,"profile-"+source.AccountId+".json")) &&

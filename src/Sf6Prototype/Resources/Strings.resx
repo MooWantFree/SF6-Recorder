@@ -924,7 +924,7 @@ Backup before import: {1}</value>
     <value>Saving match records</value>
   </data>
   <data name="ScoreEstimateExplanation" xml:space="preserve">
-    <value>Calculated from the official current score</value>
+    <value>Estimated from the official character score saved after the match</value>
   </data>
   <data name="ScoreNavigationTitle" xml:space="preserve">
     <value>{0} - Trends - {1}</value>

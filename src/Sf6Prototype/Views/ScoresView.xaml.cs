@@ -99,7 +99,8 @@ public partial class ScoresView : UserControl
             var change = delta == null ? Strings.SettlementUnknown : $"{delta:+0;−0;0}";
             var estimate = delta!=null && p.Estimated ? "\n"+ScoreDisplay.EstimateExplanation : "";
             chart.Add(new(p.ReplayId, p.Time[..16], value.Value, settled && previousSettled, settled, Kinds.Of(b.Outcome), $"{Localization.Outcome(b.Outcome)} {b.Score}  ·  {change}  ·  {b.Opponent}{estimate}"));
-            previousSettled = settled;
+            // A profile can settle this point without proving continuity to the next one.
+            previousSettled = settled && !p.Estimated;
         }
         var last = recent.LastOrDefault();
         var current=showMr ? last?.MrAfter ?? (last?.Mr > 0 ? last.Mr : null) : last?.LpAfter ?? last?.Lp;
