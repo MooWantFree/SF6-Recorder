@@ -51,13 +51,12 @@ public sealed class RefreshProgressState
         return TimeSpan.FromSeconds((RemainingRequests.Value-1)*spacing+
             (Network==RequestPhase.Sending ? Math.Max(1,response-activeRequestElapsed.TotalSeconds) : delay.TotalSeconds+response));
     }
-    public string HeaderText(TimeSpan elapsed,TimeSpan interval,TimeSpan delay,TimeSpan activeRequestElapsed)
+    public static string HeaderText(TimeSpan elapsed)
     {
-        if(Network==RequestPhase.Retrying) return Strings.ResponseRetrying;
-        if(EstimateRemaining(interval,delay,activeRequestElapsed) is { } remaining)
-            return Localization.Format(Strings.RefreshHeaderRemaining,ShortDuration(remaining.TotalSeconds));
-        var used=Localization.Format(Strings.ElapsedDuration,ShortDuration(elapsed.TotalSeconds));
-        return Pages>0 ? Localization.Format(Strings.RefreshHeaderPagesElapsed,Pages,used) : used;
+        var total=(int)Math.Max(0,elapsed.TotalSeconds);
+        var duration=total<60 ? Localization.Format(Strings.DurationShortSeconds,total)
+            : Localization.Format(Strings.DurationShortMinutesSeconds,total/60,total%60);
+        return Localization.Format(Strings.ElapsedDuration,duration);
     }
     public string Tooltip(TimeSpan elapsed,TimeSpan interval,TimeSpan delay,TimeSpan activeRequestElapsed)
     {
@@ -65,25 +64,18 @@ public sealed class RefreshProgressState
         if(Network==RequestPhase.Waiting) lines.Add(delay>TimeSpan.Zero ? Localization.Format(Strings.NextRequestIn, delay.TotalSeconds) : Strings.WaitingToSend);
         else if(Network==RequestPhase.Sending) lines.Add(Strings.WaitingForResponse);
         else if(Network==RequestPhase.Retrying) lines.Add(Strings.ResponseRetrying);
-        var duration=Localization.Format(Strings.ElapsedDuration, Duration(elapsed.TotalSeconds));
+        var duration=Localization.Format(Strings.ElapsedDuration, Duration((int)Math.Max(0,elapsed.TotalSeconds)));
+        if(Pages>0) duration=Localization.Format(Strings.RefreshHeaderPagesElapsed,Pages,duration);
         var canEstimate=Network!=RequestPhase.Retrying && !(Network==RequestPhase.Sending && activeRequestElapsed.TotalSeconds>Math.Max(5,MeanResponseSeconds*2));
         if(EstimateRemaining(interval,delay,activeRequestElapsed) is { } remaining)
         {
-            duration+=Localization.Format(Strings.RemainingEstimateSuffix,Duration(remaining.TotalSeconds));
+            duration+=Localization.Format(Strings.RemainingEstimateSuffix,Duration((int)Math.Ceiling(remaining.TotalSeconds)));
         }
         else if(RemainingRequests==null || !canEstimate) duration+=Strings.RemainingUnknownSuffix;
         lines.Add(duration);
         if(canEstimate && RemainingRequests is >0) lines.Add(Strings.EstimateTimingHelp);
         return string.Join('\n',lines);
     }
-    private static string Duration(double seconds)
-    {
-        var total=(int)Math.Ceiling(Math.Max(0,seconds));
-        return total<60 ? Localization.Format(Strings.DurationSeconds, total) : Localization.Format(Strings.DurationMinutesSeconds, total/60, total%60);
-    }
-    private static string ShortDuration(double seconds)
-    {
-        var total=(int)Math.Ceiling(Math.Max(0,seconds));
-        return total<60 ? Localization.Format(Strings.DurationShortSeconds,total) : Localization.Format(Strings.DurationShortMinutesSeconds,total/60,total%60);
-    }
+    private static string Duration(int total) => total<60 ? Localization.Format(Strings.DurationSeconds,total)
+        : Localization.Format(Strings.DurationMinutesSeconds,total/60,total%60);
 }

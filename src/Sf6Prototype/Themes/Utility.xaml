@@ -293,20 +293,16 @@
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar">
       <Grid x:Name="PART_Track" Background="{TemplateBinding Background}" ClipToBounds="True">
         <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left"/>
-        <Border x:Name="Unknown" Background="{TemplateBinding Foreground}" Width="40" HorizontalAlignment="Center" Visibility="Hidden"/>
+        <Border x:Name="Unknown" Background="{TemplateBinding Foreground}" Visibility="Hidden">
+          <Border.OpacityMask>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0" GradientStops="{StaticResource RefreshSweepStops}">
+              <LinearGradientBrush.RelativeTransform><TranslateTransform X="{Binding SweepOffset}"/></LinearGradientBrush.RelativeTransform>
+            </LinearGradientBrush>
+          </Border.OpacityMask>
+        </Border>
       </Grid>
       <ControlTemplate.Triggers>
         <Trigger Property="IsIndeterminate" Value="True"><Setter TargetName="PART_Indicator" Property="Visibility" Value="Hidden"/><Setter TargetName="Unknown" Property="Visibility" Value="Visible"/></Trigger>
-        <MultiDataTrigger>
-          <MultiDataTrigger.Conditions>
-            <Condition Binding="{Binding IsIndeterminate,RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
-            <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
-          </MultiDataTrigger.Conditions>
-          <MultiDataTrigger.EnterActions><BeginStoryboard x:Name="HeaderPulse"><Storyboard>
-            <DoubleAnimation Storyboard.TargetName="Unknown" Storyboard.TargetProperty="Opacity" From="0.35" To="1" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/>
-          </Storyboard></BeginStoryboard></MultiDataTrigger.EnterActions>
-          <MultiDataTrigger.ExitActions><RemoveStoryboard BeginStoryboardName="HeaderPulse"/></MultiDataTrigger.ExitActions>
-        </MultiDataTrigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>

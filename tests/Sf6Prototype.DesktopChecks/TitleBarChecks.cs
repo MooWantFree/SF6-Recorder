@@ -73,17 +73,17 @@ internal static class TitleBarChecks
                     new Typeface(status.FontFamily,status.FontStyle,status.FontWeight,status.FontStretch),status.FontSize,Brushes.Black,
                     null,TextOptions.GetTextFormattingMode(status),VisualTreeHelper.GetDpi(status).PixelsPerDip).WidthIncludingTrailingWhitespace;
                 Check(measured<=status.ActualWidth+.5,$"Visible header progress fits without hover in {culture} at {width} DIP ({measured:F1}/{status.ActualWidth:F1})");
-                Save(header,$"header-reading-{culture}-{width:0}.png");
+                Save(header,$"header-reading-{culture}-{width:0}.png",260);
                 model.Load(new("",.5,3,4,""),1);Call("UpdateButtonProgress");Layout(width);
                 measured=new FormattedText(status.Text,status.Language.GetSpecificCulture(),status.FlowDirection,
                     new Typeface(status.FontFamily,status.FontStyle,status.FontWeight,status.FontStretch),status.FontSize,Brushes.Black,
                     null,TextOptions.GetTextFormattingMode(status),VisualTreeHelper.GetDpi(status).PixelsPerDip).WidthIncludingTrailingWhitespace;
-                Check(measured<=status.ActualWidth+.5,$"Visible remaining time fits in {culture} at {width} DIP");
-                Save(header,$"header-estimate-{culture}-{width:0}.png");
+                Check(measured<=status.ActualWidth+.5,$"Visible elapsed time fits in {culture} at {width} DIP");
+                Save(header,$"header-progress-{culture}-{width:0}.png",440);
             }
             LocalizationWpf.Apply("zh-Hans");Stable("estimated progress");
             Call("RecordRefreshResult","",4);Call("FinishButtonProgress",true,false);Call("SetBusy",false,false,false);Stable("completion");
-            Save(header,$"header-complete-{width:0}.png");
+            Save(header,$"header-complete-{width:0}.png",550);
             Check(cancel.Visibility==Visibility.Hidden,"Completion hides the cancel action while preserving its slot");
             Call("HideButtonProgress");Stable("return to idle");
             Call("ClearRefreshResult");
@@ -139,9 +139,16 @@ internal static class TitleBarChecks
         Check(new WindowInteropHelper(window).Handle==IntPtr.Zero,"Title bar layout checks do not create a native window");
         return count;
     }
-    private static void Save(FrameworkElement element,string name)
+    private static void Save(FrameworkElement element,string name,int settleMilliseconds=0)
     {
         if(Environment.GetEnvironmentVariable("SF6_LAYOUT_CAPTURES") is not {Length:>0} directory)return;
+        if(settleMilliseconds>0)
+        {
+            var frame=new DispatcherFrame();
+            var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(settleMilliseconds)};
+            timer.Tick+=(_,_)=>{timer.Stop();frame.Continue=false;};
+            timer.Start();Dispatcher.PushFrame(frame);element.UpdateLayout();
+        }
         Directory.CreateDirectory(directory);
         var bitmap=new RenderTargetBitmap((int)element.ActualWidth,(int)element.ActualHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(element);
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));using var file=File.Create(Path.Combine(directory,name));encoder.Save(file);

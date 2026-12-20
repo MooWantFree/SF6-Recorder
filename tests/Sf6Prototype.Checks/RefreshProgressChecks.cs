@@ -54,15 +54,16 @@ public static class RefreshProgressChecks
         state.Finish(false,true);Check(state.Fraction<1 && state.Stage=="刷新已取消","Cancellation does not turn partial work into a success");
         state.Begin();state.Finish(true);Check(state.Fraction==1 && Tip().Contains("100%"),"Successful completion exposes 100 percent explicitly in hover text");
         state.Begin();state.Load(new("读取排位",null,3,null,""),0);
-        string Header(double requestSeconds=1)=>state.HeaderText(TimeSpan.FromSeconds(12),TimeSpan.FromSeconds(2),TimeSpan.FromSeconds(1),TimeSpan.FromSeconds(requestSeconds));
-        Check(Header().Contains("已读 3 页") && Header().Contains("已用 12秒") && !Header().Contains("约剩"),
-            "Unknown totals expose pages read and elapsed time directly without an invented estimate");
+        static string Header(double seconds)=>RefreshProgressState.HeaderText(TimeSpan.FromSeconds(seconds));
+        Check(Header(.95)=="已用 0秒" && Header(12.9)=="已用 12秒" && Header(60)=="已用 1分0秒",
+            "The header counts only completed seconds, including the first minute boundary");
+        Check(Tip(12.9).Contains("已读 3 页 · 已用 12 秒"),"Page counts and elapsed time remain available on hover");
         state.Load(new("读取排位",.5,3,4,""),1);state.Observe(new(RequestPhase.Sending));
-        Check(Header().StartsWith("约剩 ") && state.EstimateRemaining(TimeSpan.FromSeconds(2),TimeSpan.FromSeconds(1),TimeSpan.FromSeconds(1))!=null,
-            "Known remaining requests expose an approximate remaining time in the header");
-        Check(!Header(20).Contains("约剩") && Header(20).Contains("已用"),"Slow responses suspend the header countdown too");
-        state.Observe(new(RequestPhase.Retrying));Check(Header()==Strings.ResponseRetrying,"The header identifies retries instead of promising a remaining time");
-        state.Begin();Check(state.Pages==0 && !Header().Contains("已读"),"A new operation clears the previous operation's page count");
+        Check(Tip().Contains("预计还需约"),"Known remaining requests expose an estimate on hover");
+        Check(!state.Tooltip(TimeSpan.FromSeconds(21),TimeSpan.FromSeconds(2),TimeSpan.Zero,TimeSpan.FromSeconds(20)).Contains("预计还需约"),
+            "Slow responses suspend the hover estimate");
+        state.Observe(new(RequestPhase.Retrying));Check(Tip().Contains(Strings.ResponseRetrying),"The tooltip identifies retries");
+        state.Begin();Check(state.Pages==0 && !Tip().Contains("已读"),"A new operation clears the previous operation's page count");
         return count;
     }
     private sealed class Source(Func<string,int,BattlePage> get):IBattleSource

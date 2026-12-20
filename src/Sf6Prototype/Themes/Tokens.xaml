@@ -2,6 +2,11 @@
   <sys:Double x:Key="ScrollBarWidth">8</sys:Double>
   <Color x:Key="ShadowColor">#000000</Color>
   <SolidColorBrush x:Key="Overlay" Color="#000000"/>
+  <GradientStopCollection x:Key="RefreshSweepStops">
+    <GradientStop Color="#00000000" Offset=".22"/>
+    <GradientStop Color="#FF000000" Offset=".5"/>
+    <GradientStop Color="#00000000" Offset=".78"/>
+  </GradientStopCollection>
   <SolidColorBrush x:Key="StreamChromaGreen" Color="#00FF00"/>
   <SolidColorBrush x:Key="OverlayHitSurface" Color="#01000000"/>
   <SolidColorBrush x:Key="OverlayMint" Color="#8EE7BF"/>

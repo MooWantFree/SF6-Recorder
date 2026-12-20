@@ -25,6 +25,7 @@ internal static class Program
         if(args.Contains("--match-end-follow-capture")) {MatchEndFollowChecks.Capture();app.Shutdown();return;}
         if(args.Contains("--cancellation-checks")) {Console.WriteLine($"Passed {CancellationChecks.Run()} cancellation checks.");app.Shutdown();return;}
         if(args.Contains("--update-checks")) {Console.WriteLine($"Passed {UpdateUiChecks.Run()} update checks.");app.Shutdown();return;}
+        if(args.Contains("--header-checks")) {Console.WriteLine($"Passed {HeaderRefreshChecks.Run()+TitleBarChecks.Run()} header checks.");app.Shutdown();return;}
         if(args.Contains("--localization-checks")) {Console.WriteLine($"Passed {LocalizationChecks.Run()+OpponentChromeChecks.Run()} localization checks.");app.Shutdown();return;}
         var main=new MainWindow();
         count+=StatusFileChecks.Run(main);

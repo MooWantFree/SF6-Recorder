@@ -43,8 +43,12 @@
             </Border>
           </Grid>
           <Grid Height="22">
-            <TextBlock x:Name="UpdatedLabel" FontSize="12" Foreground="{StaticResource Ink3}" Height="18" VerticalAlignment="Top" TextAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
-            <ProgressBar x:Name="HeaderRefreshProgress" Style="{StaticResource HeaderRefreshProgress}" Height="2" VerticalAlignment="Bottom" Minimum="0" Maximum="1" Visibility="Hidden"/>
+            <Grid Height="18" VerticalAlignment="Top" ClipToBounds="True" Typography.NumeralAlignment="Tabular">
+              <TextBlock x:Name="PreviousElapsed" FontSize="12" Foreground="Transparent" TextAlignment="Center" IsHitTestVisible="False"/>
+              <TextBlock x:Name="UpdatedLabel" FontSize="12" Foreground="{StaticResource Ink3}" TextAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+            </Grid>
+            <ProgressBar x:Name="HeaderRefreshProgress" Style="{StaticResource HeaderRefreshProgress}" Height="2" VerticalAlignment="Bottom" Minimum="0" Maximum="1" Visibility="Hidden"
+                         DataContext="{Binding ElementName=SyncRing}" Value="{Binding Value,Mode=OneWay}"/>
           </Grid>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
