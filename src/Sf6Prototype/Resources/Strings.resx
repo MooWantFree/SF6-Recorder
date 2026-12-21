@@ -42,6 +42,10 @@
   <data name="All" xml:space="preserve">
     <value>All</value>
   </data>
+  <data name="PinCharacter" xml:space="preserve"><value>Pin character</value></data>
+  <data name="UnpinCharacter" xml:space="preserve"><value>Unpin character</value></data>
+  <data name="CharacterPinSaveFailed" xml:space="preserve"><value>Could not save the pinned characters.</value></data>
+  <data name="ReorderPinnedCharacters" xml:space="preserve"><value>Drag to reorder pinned characters</value></data>
   <data name="AllCharacters" xml:space="preserve">
     <value>All characters</value>
   </data>

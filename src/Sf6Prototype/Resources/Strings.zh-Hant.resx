@@ -42,6 +42,10 @@
   <data name="All" xml:space="preserve">
     <value>全部</value>
   </data>
+  <data name="PinCharacter" xml:space="preserve"><value>置頂角色</value></data>
+  <data name="UnpinCharacter" xml:space="preserve"><value>取消置頂</value></data>
+  <data name="CharacterPinSaveFailed" xml:space="preserve"><value>無法儲存角色置頂設定。</value></data>
+  <data name="ReorderPinnedCharacters" xml:space="preserve"><value>拖曳可調整置頂順序</value></data>
   <data name="AllCharacters" xml:space="preserve">
     <value>全部角色</value>
   </data>

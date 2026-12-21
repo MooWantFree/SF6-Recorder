@@ -33,6 +33,9 @@ public partial class ScoresView : UserControl
         InitializeComponent();
         Overview.RangeChanged+=Overview_Changed;
         InitializeOverviewHint();
+        EnablePinDrag(CharacterList,StripMarker);
+        EnablePinDrag(CharacterTiles,GridMarker);
+        IsVisibleChanged+=(_,_)=> { if(!IsVisible) CharacterPopup.IsOpen=false; };
         Overview.LostMouseCapture+=(_,_)=> SelectionChanged?.Invoke(Selected);
         Chart.RangeChanged+=Overview_Changed;
         Chart.PanEnded+=()=>SelectionChanged?.Invoke(Selected);
@@ -41,6 +44,7 @@ public partial class ScoresView : UserControl
     public void RefreshLanguage() => Reload(CaptureState());
     public void ResetSelection()
     {
+        CharacterPopup.IsOpen=false;
         _ready = false; Selected = null; CharacterList.SelectedIndex = -1;
         _useRankDefault = true;
         ScoreMetric.SelectedIndex=0;
@@ -52,9 +56,7 @@ public partial class ScoresView : UserControl
         _ready = false;
         var state=restore ?? CaptureState();
         if(restore!=null) Selected=null;
-        var cards = a.All.Where(b => b.Category == "rank").GroupBy(b => b.CharacterId).OrderByDescending(g => g.Count()).Select(g => Card(a, g.ToList())).ToList();
-        CharacterList.ItemsSource = cards;
-        CharacterList.SelectedItem = cards.FirstOrDefault(c => c.Id == state.CharacterId) ?? cards.FirstOrDefault();
+        LoadCharacters(a,state.CharacterId);
         var card = CharacterList.SelectedItem as CharacterCard;
         _useRankDefault = state.UseRankDefault || card?.Id != state.CharacterId;
         if (_useRankDefault) SelectRankMetric();
@@ -62,7 +64,6 @@ public partial class ScoresView : UserControl
         _count=state.Count;
         _endReplay=card?.Id==state.CharacterId ? state.EndReplay : null;
         _ready = true; Rebuild(state.SelectedReplay);
-        if(restore!=null && CharacterList.SelectedItem!=null) CharacterList.ScrollIntoView(CharacterList.SelectedItem);
     }
     private static CharacterCard Card(Archive a, List<Battle> games)
     {
@@ -75,7 +76,8 @@ public partial class ScoresView : UserControl
             rank = current.Characters.FirstOrDefault(c => c.CharacterId == last.CharacterId && c.Ranked) ?? rank;
         var wins = games.Count(b => b.Outcome == "胜"); var decided = games.Count(b => b.Outcome is "胜" or "负" or "平");
         var detail = string.Join(" · ", new[] { Localization.Format(Strings.MatchCount, games.Count), decided == 0 ? null : Localization.Format(Strings.WinRateRounded, 100d * wins / decided) }.OfType<string>());
-        return new(last.CharacterId, a.Profiles.Names.Display(last.CharacterId,last.Character), a.Image(last.CharacterId, last.Character), rating, detail, rank);
+        return new(last.CharacterId, a.Profiles.Names.Display(last.CharacterId,last.Character), a.Image(last.CharacterId, last.Character), rating, detail, rank)
+            {LastPlayed=last.PlayedAt};
     }
     private static DateTime Day(ScorePoint p) => DateTimeOffset.FromUnixTimeSeconds(p.PlayedAt).ToOffset(TimeSpan.FromHours(8)).Date;
     private void Rebuild(string? selectedReplay=null)
@@ -165,8 +167,13 @@ public partial class ScoresView : UserControl
         ScoreMetric.SelectedIndex = (CharacterList.SelectedItem as CharacterCard)?.Rank?.BadgeId is >= 36 ? 1 : 0;
     private void Character_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!_ready) return;
+        if (!_ready || CharacterList.SelectedItem is not CharacterCard selected) return;
+        SwitchCharacter(selected);
+    }
+    private void SwitchCharacter(CharacterCard selected)
+    {
         _ready = false;
+        ShowCharacterStrip(selected.Id);
         _useRankDefault = true;
         SelectRankMetric();
         _ready = true;

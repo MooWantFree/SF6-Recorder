@@ -1,22 +1,133 @@
 <UserControl x:Class="Sf6Prototype.ScoresView" Language="{DynamicResource UiLanguage}" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Sf6Prototype">
+  <UserControl.Resources>
+    <Style x:Key="CharacterPin" TargetType="Button" BasedOn="{StaticResource IconButton}">
+      <Setter Property="Tag" Value="Pin"/>
+      <Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/><Setter Property="MinHeight" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Top"/><Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="FontSize" Value="13"/><Setter Property="Content" Value="&#xE718;"/>
+      <Setter Property="Foreground" Value="{StaticResource Ink3}"/>
+      <Setter Property="ToolTip" Value="{DynamicResource I18n.PinCharacter}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip,RelativeSource={RelativeSource Self}}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsPinned}" Value="True">
+          <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
+            <Path Width="14" Height="14" Stretch="Uniform" Fill="{StaticResource AccentText}"
+                  Data="M 8,0 L 14,6 12,7 11,6 8,10 8,12 5,10 0,14 4,9 2,6 4,6 8,3 7,2 Z"/>
+          </DataTemplate></Setter.Value></Setter>
+          <Setter Property="ToolTip" Value="{DynamicResource I18n.UnpinCharacter}"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="PinDropMarker" TargetType="Border">
+      <Setter Property="Width" Value="3"/><Setter Property="CornerRadius" Value="1.5"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="VerticalAlignment" Value="Top"/>
+      <Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Visibility" Value="Collapsed"/>
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+    </Style>
+  </UserControl.Resources>
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-    <ListBox x:Name="CharacterList" SelectionChanged="Character_Changed" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource CharacterCard}"
-             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource I18n.Character}" Padding="0,0,0,4">
-      <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-      <ListBox.Template><ControlTemplate TargetType="ListBox"><ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><ItemsPresenter Margin="2,2,2,6"/></ScrollViewer></ControlTemplate></ListBox.Template>
-      <ListBox.ItemTemplate><DataTemplate>
-        <Grid AutomationProperties.Name="{Binding Name}"><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <ContentControl Content="{Binding Image}" Style="{StaticResource Portrait}" Width="44" Height="44"/>
-          <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding Rating}" Style="{StaticResource Number}" Foreground="{StaticResource Ink2}" Margin="0,2,0,0"/>
-            <TextBlock Style="{StaticResource Caption}" FontSize="11" Margin="0,2,0,0"><Run Text="{Binding RankLabel,Mode=OneWay}" Foreground="{Binding Rank,Converter={StaticResource RankColor}}"/><Run Text="{Binding Summary,Mode=OneWay}"/></TextBlock>
+    <Grid x:Name="CharacterHeader" Margin="0,0,0,10">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Grid x:Name="CharacterSlots" SizeChanged="CharacterSlots_SizeChanged">
+        <ListBox x:Name="CharacterList" HorizontalAlignment="Left" Width="{Binding ActualWidth,ElementName=CharacterSlots}"
+                 SelectionChanged="Character_Changed" ItemContainerStyle="{StaticResource CharacterCard}"
+                 AutomationProperties.Name="{DynamicResource I18n.Character}">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter Margin="2"/></ControlTemplate></ListBox.Template>
+          <ListBox.ItemTemplate><DataTemplate>
+            <Grid AutomationProperties.Name="{Binding Name}">
+              <Grid.Style><Style TargetType="Grid"><Style.Triggers>
+                <DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="ToolTip" Value="{DynamicResource I18n.ReorderPinnedCharacters}"/></DataTrigger>
+              </Style.Triggers></Style></Grid.Style>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <ContentControl Content="{Binding Image}" Style="{StaticResource Portrait}" Width="44" Height="44"/>
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" Margin="0,0,22,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Rating}" Style="{StaticResource Number}" Foreground="{StaticResource Ink2}" Margin="0,2,0,0"/>
+                <TextBlock Style="{StaticResource Caption}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"><Run Text="{Binding RankLabel,Mode=OneWay}" Foreground="{Binding Rank,Converter={StaticResource RankColor}}"/><Run Text="{Binding Summary,Mode=OneWay}"/></TextBlock>
+              </StackPanel>
+              <Button Grid.Column="1" Style="{StaticResource CharacterPin}" Click="PinCharacter_Click" Margin="0,-5,-10,0"/>
+            </Grid>
+          </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <Border x:Name="StripMarker" Style="{StaticResource PinDropMarker}"/>
+      </Grid>
+      <ToggleButton Grid.Column="1" x:Name="AllCharacters" Margin="0,2,2,2" MinWidth="96" Checked="AllCharacters_Checked"
+                    AutomationProperties.Name="{DynamicResource I18n.AllCharacters}" Cursor="Hand" FocusVisualStyle="{StaticResource FocusRing}">
+        <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Face" CornerRadius="6" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,0">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource SurfaceHover}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Face" Property="Background" Value="{StaticResource SurfaceSelected}"/>
+              <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource Accent}"/>
+              <Setter Property="IsHitTestVisible" Value="False"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></ToggleButton.Template>
+        <StackPanel>
+          <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xECA5;" FontSize="17" Foreground="{StaticResource Ink2}" HorizontalAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+            <TextBlock Text="{DynamicResource I18n.AllCharacters}" FontSize="12"/>
+            <TextBlock x:Name="CharacterTotal" Margin="5,0,0,0" Style="{StaticResource Caption}"/>
           </StackPanel>
-        </Grid>
-      </DataTemplate></ListBox.ItemTemplate>
-    </ListBox>
+        </StackPanel>
+      </ToggleButton>
+      <Popup x:Name="CharacterPopup" PlacementTarget="{Binding ElementName=CharacterHeader}" Placement="Bottom" StaysOpen="False"
+             VerticalOffset="-4" AllowsTransparency="True" PopupAnimation="Fade" Opened="CharacterPopup_Opened" Closed="CharacterPopup_Closed">
+        <ContentControl x:Name="CharacterPicker" Style="{StaticResource PopupSurface}" Padding="9" PreviewKeyDown="CharacterPopup_KeyDown"
+                        KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="440" Focusable="False">
+            <Grid>
+              <ItemsControl x:Name="CharacterTiles" AutomationProperties.Name="{DynamicResource I18n.AllCharacters}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Grid Width="80" Height="86" Background="Transparent">
+                    <Button x:Name="PickCharacter" Click="PickCharacter_Click" AutomationProperties.Name="{Binding Name}"
+                            Margin="2" Padding="1,4">
+                      <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                          <Setter Property="BorderBrush" Value="Transparent"/>
+                          <Setter Property="ToolTip" Value="{Binding Detail}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="ToolTip" Value="{DynamicResource I18n.ReorderPinnedCharacters}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                              <Setter Property="Background" Value="{StaticResource SurfaceSelected}"/>
+                              <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Button.Style>
+                      <StackPanel>
+                        <ContentControl Content="{Binding Image}" Style="{StaticResource Portrait}" Width="42" Height="42"/>
+                        <TextBlock Width="70" TextAlignment="Center" Text="{Binding Name}" FontSize="12" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Button>
+                    <Button Click="PinCharacter_Click" Margin="0,1,0,0">
+                      <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource CharacterPin}">
+                          <Setter Property="Opacity" Value="0"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMouseOver,RelativeSource={RelativeSource AncestorType=Grid}}" Value="True"><Setter Property="Opacity" Value="1"/></DataTrigger>
+                            <DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="Opacity" Value="1"/></DataTrigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Opacity" Value="1"/></Trigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Button.Style>
+                    </Button>
+                  </Grid>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border x:Name="GridMarker" Style="{StaticResource PinDropMarker}"/>
+            </Grid>
+          </ScrollViewer>
+        </ContentControl>
+      </Popup>
+    </Grid>
     <Grid Grid.Row="1" Margin="2,14,0,12">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,48,0">

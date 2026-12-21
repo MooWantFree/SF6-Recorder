@@ -63,6 +63,7 @@ public static class Strings
     public static string CategoriesRead => Localization.Get(nameof(CategoriesRead));
     public static string Character => Localization.Get(nameof(Character));
     public static string CharacterNamesIncomplete => Localization.Get(nameof(CharacterNamesIncomplete));
+    public static string CharacterPinSaveFailed => Localization.Get(nameof(CharacterPinSaveFailed));
     public static string ChartHelp => Localization.Get(nameof(ChartHelp));
     public static string CheckForUpdatesOnStartup => Localization.Get(nameof(CheckForUpdatesOnStartup));
     public static string CheckingSession => Localization.Get(nameof(CheckingSession));
@@ -337,6 +338,7 @@ public static class Strings
     public static string PasswordPreferenceFailed => Localization.Get(nameof(PasswordPreferenceFailed));
     public static string PasswordSavingHelp => Localization.Get(nameof(PasswordSavingHelp));
     public static string PeakMr => Localization.Get(nameof(PeakMr));
+    public static string PinCharacter => Localization.Get(nameof(PinCharacter));
     public static string PinOverlay => Localization.Get(nameof(PinOverlay));
     public static string Player => Localization.Get(nameof(Player));
     public static string PlayerCharacterRanks => Localization.Get(nameof(PlayerCharacterRanks));
@@ -417,6 +419,7 @@ public static class Strings
     public static string ReminderOffHelp => Localization.Get(nameof(ReminderOffHelp));
     public static string ReminderPresets => Localization.Get(nameof(ReminderPresets));
     public static string RemoveTagFilter => Localization.Get(nameof(RemoveTagFilter));
+    public static string ReorderPinnedCharacters => Localization.Get(nameof(ReorderPinnedCharacters));
     public static string Replay => Localization.Get(nameof(Replay));
     public static string ReplayFormatChanged => Localization.Get(nameof(ReplayFormatChanged));
     public static string ReplayStructureChanged => Localization.Get(nameof(ReplayStructureChanged));
@@ -632,6 +635,7 @@ public static class Strings
     public static string UnknownCategory => Localization.Get(nameof(UnknownCategory));
     public static string UnknownRoundResult => Localization.Get(nameof(UnknownRoundResult));
     public static string UnknownSummarySuffix => Localization.Get(nameof(UnknownSummarySuffix));
+    public static string UnpinCharacter => Localization.Get(nameof(UnpinCharacter));
     public static string UnpinOverlay => Localization.Get(nameof(UnpinOverlay));
     public static string UpdateAutomatic => Localization.Get(nameof(UpdateAutomatic));
     public static string UpdateAvailable => Localization.Get(nameof(UpdateAvailable));

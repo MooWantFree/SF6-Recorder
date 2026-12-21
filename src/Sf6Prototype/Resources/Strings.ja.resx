@@ -42,6 +42,10 @@
   <data name="All" xml:space="preserve">
     <value>すべて</value>
   </data>
+  <data name="PinCharacter" xml:space="preserve"><value>キャラを固定</value></data>
+  <data name="UnpinCharacter" xml:space="preserve"><value>固定を解除</value></data>
+  <data name="CharacterPinSaveFailed" xml:space="preserve"><value>キャラの固定設定を保存できませんでした。</value></data>
+  <data name="ReorderPinnedCharacters" xml:space="preserve"><value>ドラッグして固定したキャラを並べ替え</value></data>
   <data name="AllCharacters" xml:space="preserve">
     <value>全キャラ</value>
   </data>

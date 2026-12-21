@@ -80,6 +80,8 @@ internal static class ArchiveSnapshotChecks
         scores.Bind(archive);
         scores.ResetSelection();
         scores.Reload();
+        Check(scores.Range.CharacterId==2 && chart.Unit=="LP","A more recently played Diamond character opens before an older Master with more games");
+        scores.Reload(new(1,false,20){UseRankDefault=true});
         Check(chart.Unit=="MR","Opening the scores page on a Master character defaults to MR");
         var characters=(System.Windows.Controls.ListBox)scores.FindName("CharacterList");
         var metric=(System.Windows.Controls.ListBox)scores.FindName("ScoreMetric");

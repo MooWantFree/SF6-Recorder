@@ -31,6 +31,16 @@ public sealed class ProfileCache(string directory)
         WriteJson(Path.Combine(directory,"profile-"+player.Id+".json"),new ProfileMetadata(player.Id,player.Name,previous?.AvatarPath ?? "",DateTimeOffset.UtcNow,previous?.DailyRefreshedAt));
     }
     public CurrentScores? Scores(string id) => Regex.IsMatch(id, @"^\d{10}$") ? Read<CurrentScores>(Path.Combine(directory, "scores-" + id + ".json")) : null;
+    private string TrendPinsPath(string owner) => Path.Combine(directory,"trend-pins-"+PlayerLookup.ParseUid(owner)+".json");
+    public List<int> TrendPins(string owner)
+    {
+        if(!new PlayerIdentity(owner,"").IsValid) return [];
+        try { return Read<List<int>>(TrendPinsPath(owner))?.Where(id=>id>0).Distinct().ToList() ?? []; }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+        { Diagnostics.Write("profile","read_trend_pins",ex);return []; }
+    }
+    public void SaveTrendPins(string owner,IReadOnlyList<int> ids) =>
+        AtomicFile.WriteText(TrendPinsPath(owner),JsonSerializer.Serialize(ids));
     private string StatsPath(string id) => Path.Combine(directory, "play-stats-" + PlayerLookup.ParseUid(id) + ".json");
     private string SeasonPath(string id, int act, MatchupMode mode)
     {

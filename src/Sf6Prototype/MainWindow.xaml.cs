@@ -123,6 +123,7 @@ public partial class MainWindow : ChromeWindow
         History.PlayerChanged += RequestCancellation;
         History.TagsChanged += ()=>ReloadLocal(preserveViewport:true,refreshImages:false);
         Scores.DataRequested += () => _ = EnsureScoreRangeAsync();
+        Scores.Notice += message => ShowNotice(message);
         Stats.MatchupsRequested += LoadMatchupsAsync;
         Stats.CurrentStatsRequested += LoadCurrentStatsAsync;
         Stats.OfficialRequested += EnsureOfficialMatchups;

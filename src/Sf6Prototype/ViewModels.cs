@@ -231,6 +231,9 @@ public static class Kinds
 
 public record CharacterCard(int Id, string Name, ImageSource? Image, string Rating, string Detail, CharacterRank? Rank)
 {
+    public long LastPlayed { get; init; }
+    public bool IsPinned { get; init; }
+    public bool IsCurrent { get; init; }
     public string RankLabel => Rank?.RankName is null or "Unranked" or "—" or ScoreDisplay.NewChallenger ? "" : Rank.RankName;
     public string Summary => (RankLabel.Length>0 ? " · " : "")+Detail;
 }
