@@ -422,17 +422,23 @@
     <value>导入数据库</value>
   </data>
   <data name="ImportDetails" xml:space="preserve">
-    <value>已跳过 {0:N0} 场重复战绩
+    <value>重复战绩 {0:N0} 场
 导入前备份：{1}</value>
   </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>导入失败, 请检查数据库文件和目录权限. 现有战绩未被替换</value>
   </data>
   <data name="ImportHelp" xml:space="preserve">
-    <value>合并战绩, 保留现有记录</value>
+    <value>合并战绩，更新已有对局的分数</value>
   </data>
   <data name="Importing" xml:space="preserve">
     <value>导入中…</value>
+  </data>
+  <data name="ImportNoScoreOrMatchChanges" xml:space="preserve">
+    <value>没有新增战绩，分数未变</value>
+  </data>
+  <data name="ImportScoresUpdated" xml:space="preserve">
+    <value>已更新 {0:N0} 场的分数</value>
   </data>
   <data name="IncludeUnranked" xml:space="preserve">
     <value>包含未定级</value>

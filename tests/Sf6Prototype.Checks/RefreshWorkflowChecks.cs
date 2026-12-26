@@ -40,6 +40,36 @@ public static class RefreshWorkflowChecks
     {
         var count=0;void Check(bool ok,string message){if(!ok)throw new Exception(message);count++;}
         var root=Path.Combine(Environment.CurrentDirectory,".local","checks",Guid.NewGuid().ToString("N"));
+        // One device refreshes the same replay. A second device imports that archive
+        // without access to the first device's current-score JSON.
+        {
+            var directory=Path.Combine(root,"merge");
+            var path=Path.Combine(directory,"refreshed.sqlite");
+            var copy=Path.Combine(directory,"imported.sqlite");
+            var store=new BattleStore(path);
+            var source=new Source();
+            var profiles=new ProfileCache(Path.Combine(directory,"refresh-cache"));
+            store.SavePage(source.Battles);
+            store.SaveProfileScores(source.AccountId,new(DateTimeOffset.FromUnixTimeSeconds(1010),1,
+                [new(1,"RYU",12010,0,24,0)]),source.Battles);
+            DatabaseTransfer.Backup(path,copy);
+            var result=await RefreshWorkflow.RunAsync(source,false,()=>Task.FromResult(new RefreshPlan(
+                new(store,source.AccountId),RefreshMode.Account,Profile:new(profiles,source.AccountId,DateTimeOffset.UtcNow))),
+                new(),false,CancellationToken.None);
+            var refreshed=store.ProfileScores(source.AccountId)["fixture"];
+            Check(!result.ScoresPending && result.Sync.Inserted==0 && refreshed.Rank.Lp==12050 &&
+                refreshed.FetchedAt==profiles.Scores(source.AccountId)?.FetchedAt.ToUnixTimeSeconds(),
+                "Refreshing an existing replay persists the new estimate even when no matches were added");
+            var merge=await DatabaseTransfer.ImportAsync(path,copy,Path.Combine(directory,"backups"));
+            Check(merge.ScoresUpdated==1 && merge.Summary==Localization.Format(Strings.ImportScoresUpdated,1),
+                "A score-only import reports the update without displaying zero added matches");
+            var imported=new BattleStore(copy);
+            var saved=imported.ProfileScores(source.AccountId);
+            Check(merge is {Added:0,Existing:1} && saved["fixture"]==refreshed &&
+                BattleStore.Scores(imported.Query(new(source.AccountId)),links:imported.ScoreLinks(source.AccountId),
+                    profiles:saved).Single() is {Estimated:true,LpDelta:50},
+                "A duplicate-only import reproduces the refreshed settlement without a current profile cache");
+        }
         foreach(var automatic in new[]{false,true})
         {
             var directory=Path.Combine(root,automatic.ToString());var profiles=new ProfileCache(directory);

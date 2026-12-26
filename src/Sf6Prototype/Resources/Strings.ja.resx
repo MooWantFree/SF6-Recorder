@@ -422,17 +422,23 @@
     <value>データベースをインポート</value>
   </data>
   <data name="ImportDetails" xml:space="preserve">
-    <value>重複をスキップ：{0:N0} 戦
+    <value>保存済みの対戦 {0:N0} 戦
 インポート前のバックアップ：{1}</value>
   </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>インポートに失敗しました。データベースファイルとフォルダーの権限を確認してください。既存の戦績は保持されています。</value>
   </data>
   <data name="ImportHelp" xml:space="preserve">
-    <value>戦績を統合し、既存の記録を保持</value>
+    <value>戦績を統合し、保存済みの対戦のスコアを更新</value>
   </data>
   <data name="Importing" xml:space="preserve">
     <value>インポート中…</value>
+  </data>
+  <data name="ImportNoScoreOrMatchChanges" xml:space="preserve">
+    <value>対戦の追加もスコアの更新もありません</value>
+  </data>
+  <data name="ImportScoresUpdated" xml:space="preserve">
+    <value>{0:N0} 戦のスコアを更新</value>
   </data>
   <data name="IncludeUnranked" xml:space="preserve">
     <value>Unranked を含む</value>

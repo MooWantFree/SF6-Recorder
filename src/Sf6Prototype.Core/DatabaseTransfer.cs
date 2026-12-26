@@ -4,7 +4,18 @@ using Microsoft.Data.Sqlite;
 
 namespace Sf6Prototype;
 
-public sealed record DatabaseImportResult(int Added,int Existing,string BackupPath);
+public sealed record DatabaseImportResult(int Added,int Existing,string BackupPath)
+{
+    public int ScoresUpdated { get; init; }
+    public string Summary => (Added,ScoresUpdated) switch
+    {
+        (0,0) => Strings.ImportNoScoreOrMatchChanges,
+        (0,_) => Localization.Format(Strings.ImportScoresUpdated,ScoresUpdated),
+        (_,0) => Localization.Format(Strings.MatchesAdded,Added),
+        _ => Localization.Format(Strings.MatchesAdded,Added)+Environment.NewLine+
+             Localization.Format(Strings.ImportScoresUpdated,ScoresUpdated)
+    };
+}
 
 public static class DatabaseTransfer
 {
@@ -62,20 +73,35 @@ public static class DatabaseTransfer
             { attach.CommandText="ATTACH DATABASE $path AS incoming"; attach.Parameters.AddWithValue("$path",snapshot); attach.ExecuteNonQuery(); }
             using var tx=db.BeginTransaction();
             using var cmd=db.CreateCommand(); cmd.Transaction=tx;
+            // RETURNING excludes ignored conflicts. A replay can gain both a link
+            // and a profile score, but should appear in only one count, once.
+            var added=new HashSet<(string Owner,string Replay)>();
+            var updated=new HashSet<(string Owner,string Replay)>();
+            void RecordChanges(HashSet<(string Owner,string Replay)> matches)
+            {
+                cmd.CommandText+=" RETURNING owner_id,replay_id";
+                using var reader=cmd.ExecuteReader();
+                while(reader.Read())
+                {
+                    token.ThrowIfCancellationRequested();
+                    matches.Add((reader.GetString(0),reader.GetString(1)));
+                }
+            }
             cmd.CommandText="SELECT COUNT(*) FROM incoming.battles"; var total=Convert.ToInt32(cmd.ExecuteScalar());
             token.ThrowIfCancellationRequested();
-            cmd.CommandText="INSERT OR IGNORE INTO battles SELECT * FROM incoming.battles"; var added=cmd.ExecuteNonQuery();
+            cmd.CommandText="INSERT OR IGNORE INTO battles SELECT * FROM incoming.battles";
+            RecordChanges(added);
             cmd.CommandText="INSERT OR IGNORE INTO score_snapshots SELECT * FROM incoming.score_snapshots"; cmd.ExecuteNonQuery();
-            // Keep existing evidence on conflict. Do not invent adjacency across imported gaps.
-            cmd.CommandText="""
-                INSERT OR IGNORE INTO score_links
+            cmd.CommandText=$"""
+                INSERT INTO score_links
                 SELECT s.* FROM incoming.score_links s
-                JOIN battles a ON a.owner_id=s.owner_id AND a.replay_id=s.replay_id
-                JOIN battles b ON b.owner_id=s.owner_id AND b.replay_id=s.next_replay_id
+                JOIN main.battles a ON a.owner_id=s.owner_id AND a.replay_id=s.replay_id
+                JOIN main.battles b ON b.owner_id=s.owner_id AND b.replay_id=s.next_replay_id
                 WHERE a.category='rank' AND b.category='rank' AND a.character_id=b.character_id
-                  AND (b.played_at>a.played_at OR (b.played_at=a.played_at AND b.replay_id>a.replay_id));
+                  AND (b.played_at,b.replay_id)>(a.played_at,a.replay_id)
+                {BattleStore.RankLinkConflictSql}
                 """;
-            cmd.ExecuteNonQuery();
+            RecordChanges(updated);
             cmd.CommandText="SELECT EXISTS(SELECT 1 FROM incoming.sqlite_master WHERE type='table' AND name='sync_pending')";
             var hasPending=Convert.ToInt32(cmd.ExecuteScalar())==1;
             if(hasPending)
@@ -90,16 +116,16 @@ public static class DatabaseTransfer
             var incomingVersion=Convert.ToInt32(cmd.ExecuteScalar());
             if(incomingVersion>=6)
             {
-                cmd.CommandText="""
-                    INSERT OR IGNORE INTO profile_scores
-                    SELECT p.* FROM incoming.profile_scores p
-                    JOIN incoming.battles a USING(owner_id,replay_id)
-                    JOIN main.battles b USING(owner_id,replay_id)
-                    WHERE b.category='rank' AND b.character_id=p.character_id AND a.played_at=b.played_at
-                      AND a.lp IS b.lp AND a.mr IS b.mr;
+                cmd.CommandText=$"""
+                    WITH observations AS (
+                        SELECT p.*,a.played_at,a.lp AS before_lp,a.mr AS before_mr
+                        FROM incoming.profile_scores p JOIN incoming.battles a USING(owner_id,replay_id)
+                    )
+                    {BattleStore.MergeProfileScoresSql}
                     """;
-                cmd.ExecuteNonQuery();
+                RecordChanges(updated);
             }
+            updated.ExceptWith(added);
             if(incomingVersion>=4)
             {
                 cmd.CommandText="SELECT name,color FROM incoming.tags ORDER BY color,name";
@@ -122,7 +148,7 @@ public static class DatabaseTransfer
             token.ThrowIfCancellationRequested();
             cmd.CommandText="PRAGMA foreign_key_check";
             using(var reader=cmd.ExecuteReader()) if(reader.Read()) throw new InvalidDataException(Strings.DatabaseLinksIncomplete);
-            tx.Commit(); return new(added,total-added,backup);
+            tx.Commit(); return new(added.Count,total-added.Count,backup) {ScoresUpdated=updated.Count};
         }
         finally { DeleteTemporary(snapshot); }
     }

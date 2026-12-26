@@ -422,17 +422,23 @@
     <value>匯入資料庫</value>
   </data>
   <data name="ImportDetails" xml:space="preserve">
-    <value>已跳過 {0:N0} 場重複戰績
+    <value>重複戰績 {0:N0} 場
 匯入前備份：{1}</value>
   </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>匯入失敗, 請檢查資料庫檔案和資料夾權限. 現有戰績未被替換</value>
   </data>
   <data name="ImportHelp" xml:space="preserve">
-    <value>合併戰績, 保留現有記錄</value>
+    <value>合併戰績，更新現有對戰的分數</value>
   </data>
   <data name="Importing" xml:space="preserve">
     <value>匯入中…</value>
+  </data>
+  <data name="ImportNoScoreOrMatchChanges" xml:space="preserve">
+    <value>沒有新增戰績，分數未變</value>
+  </data>
+  <data name="ImportScoresUpdated" xml:space="preserve">
+    <value>已更新 {0:N0} 場的分數</value>
   </data>
   <data name="IncludeUnranked" xml:space="preserve">
     <value>包含 Unranked</value>

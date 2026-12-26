@@ -57,7 +57,9 @@ public static class DatabaseTransferChecks
         Check(store.Frontier(owner,"all-sync")=="newer","Import accepts a validated full-account checkpoint without treating it as a battle category");
         incoming.MarkCategoryPending(owner,"");incoming.MarkCategoryPending(owner,"rank");
         var partialPath=FileAt("partial.sqlite");var partialStore=new BattleStore(partialPath);
-        await DatabaseTransfer.ImportAsync(incomingPath,partialPath,FileAt("PartialBackups"));
+        var first=await DatabaseTransfer.ImportAsync(incomingPath,partialPath,FileAt("PartialBackups"));
+        Check(first is {Added:3,ScoresUpdated:0} && first.Summary==Localization.Format(Strings.MatchesAdded,3),
+            "The first import counts new matches without counting their scores again");
         Check(!new BattlePager(partialStore,owner).IsComplete("") && !partialStore.HasCategorySnapshot(owner,"rank") && partialStore.IsCategoryPending(owner,""),"Importing an interrupted download retains its records and incomplete markers");
         await Fails<ArgumentException>(()=>DatabaseTransfer.ImportAsync(livePath,livePath,FileAt("Backups")),"Importing the live source into itself is rejected");
         await Fails<OperationCanceledException>(()=>DatabaseTransfer.ImportAsync(portable,livePath,FileAt("Backups"),cancelled.Token),"Cancelled import performs no merge");

@@ -91,6 +91,7 @@ assertions += await AutoRefreshChecks.Run();
 assertions += await DailyProfileRefreshChecks.Run();
 assertions += RecentMatchScoresChecks.Run();
 assertions += await DatabaseTransferChecks.Run();
+assertions += await ScoreMergeChecks.Run();
 assertions += await PlayerSearchChecks.Run();
 assertions += await TagChecks.Run();
 assertions += FavoriteChecks.Run();

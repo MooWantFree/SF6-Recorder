@@ -123,16 +123,32 @@ public sealed partial class BattleStore
         cmd.CommandText="SELECT EXISTS(SELECT 1 FROM sync_pending WHERE owner_id=$owner AND category=$category)";
         Add(cmd,"$owner",owner); Add(cmd,"$category",category); return Convert.ToInt32(cmd.ExecuteScalar())==1;
     }
+    // A competing link is useful only if the supplied replay is the actual next
+    // ranked match in the combined history. Never create a link from ordering alone.
+    internal const string RankLinkConflictSql="""
+        ON CONFLICT(owner_id,replay_id) DO UPDATE SET next_replay_id=excluded.next_replay_id
+        WHERE score_links.next_replay_id<>excluded.next_replay_id
+          AND excluded.next_replay_id=(
+            SELECT n.replay_id FROM main.battles a JOIN main.battles n
+              ON n.owner_id=a.owner_id AND n.character_id=a.character_id AND n.category='rank'
+            WHERE a.owner_id=excluded.owner_id AND a.replay_id=excluded.replay_id AND a.category='rank'
+              AND (n.played_at,n.replay_id)>(a.played_at,a.replay_id)
+            ORDER BY n.played_at,n.replay_id LIMIT 1)
+        """;
+
     public void SaveRankLinks(string owner, IReadOnlyList<Battle> page, Dictionary<int,string> newer)
     {
         using var db=Open(); using var tx=db.BeginTransaction();
+        using var cmd=db.CreateCommand(); cmd.Transaction=tx;
+        cmd.CommandText="INSERT INTO score_links VALUES($owner,$id,$next) "+RankLinkConflictSql;
+        Add(cmd,"$owner",owner);
+        var replay=cmd.Parameters.Add("$id",SqliteType.Text);
+        var successor=cmd.Parameters.Add("$next",SqliteType.Text);
         foreach(var b in page.OrderByDescending(b=>b.PlayedAt).ThenByDescending(b=>b.ReplayId))
         {
             if(newer.TryGetValue(b.CharacterId,out var next) && next!=b.ReplayId)
             {
-                using var cmd=db.CreateCommand(); cmd.Transaction=tx;
-                cmd.CommandText="INSERT INTO score_links VALUES($owner,$id,$next) ON CONFLICT(owner_id,replay_id) DO UPDATE SET next_replay_id=excluded.next_replay_id";
-                Add(cmd,"$owner",owner); Add(cmd,"$id",b.ReplayId); Add(cmd,"$next",next); cmd.ExecuteNonQuery();
+                replay.Value=b.ReplayId; successor.Value=next; cmd.ExecuteNonQuery();
             }
             newer[b.CharacterId]=b.ReplayId;
         }

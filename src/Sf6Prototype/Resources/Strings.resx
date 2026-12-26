@@ -422,17 +422,23 @@ Right-click for history</value>
     <value>Import database</value>
   </data>
   <data name="ImportDetails" xml:space="preserve">
-    <value>Duplicates skipped: {0:N0}
+    <value>Matches already saved · {0:N0}
 Backup before import: {1}</value>
   </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>Import failed. Check the database file and folder permissions. Existing records were not replaced.</value>
   </data>
   <data name="ImportHelp" xml:space="preserve">
-    <value>Merge match records and keep existing records</value>
+    <value>Merge matches and update scores for saved matches</value>
   </data>
   <data name="Importing" xml:space="preserve">
     <value>Importing…</value>
+  </data>
+  <data name="ImportNoScoreOrMatchChanges" xml:space="preserve">
+    <value>No new matches or score updates</value>
+  </data>
+  <data name="ImportScoresUpdated" xml:space="preserve">
+    <value>Scores updated · {0:N0}</value>
   </data>
   <data name="IncludeUnranked" xml:space="preserve">
     <value>Include Unranked</value>

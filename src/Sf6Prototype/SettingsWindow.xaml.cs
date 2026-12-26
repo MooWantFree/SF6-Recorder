@@ -380,7 +380,8 @@ public partial class SettingsWindow : ChromeWindow
     }
     private async Task TransferAsync(string path,bool import)
     {
-        SetTransferBusy(true); ShowError(null); DatabaseStatus.Text=import ? Strings.Importing : Strings.BackingUp;
+        SetTransferBusy(true); ShowError(null); DatabaseStatus.ToolTip=null;
+        DatabaseStatus.Text=import ? Strings.Importing : Strings.BackingUp;
         try
         {
             var database=Path.Combine(App.DataDirectory,"battles.sqlite");
@@ -388,7 +389,7 @@ public partial class SettingsWindow : ChromeWindow
             {
                 if(BeforeImport!=null) await BeforeImport();
                 var result=await DatabaseTransfer.ImportAsync(path,database,Path.Combine(App.DataDirectory,"Backups"),_closing.Token);
-                DatabaseStatus.Text=Localization.Format(Strings.MatchesAdded, result.Added);
+                DatabaseStatus.Text=result.Summary;
                 DatabaseStatus.ToolTip=Localization.Format(Strings.ImportDetails, result.Existing, result.BackupPath);
                 DatabaseImported?.Invoke();
             }

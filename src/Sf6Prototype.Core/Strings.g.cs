@@ -170,6 +170,8 @@ public static class Strings
     public static string ImportFailed => Localization.Get(nameof(ImportFailed));
     public static string ImportHelp => Localization.Get(nameof(ImportHelp));
     public static string Importing => Localization.Get(nameof(Importing));
+    public static string ImportNoScoreOrMatchChanges => Localization.Get(nameof(ImportNoScoreOrMatchChanges));
+    public static string ImportScoresUpdated => Localization.Get(nameof(ImportScoresUpdated));
     public static string IncludeUnranked => Localization.Get(nameof(IncludeUnranked));
     public static string IncompleteHistoryCount => Localization.Get(nameof(IncompleteHistoryCount));
     public static string InstallUpdate => Localization.Get(nameof(InstallUpdate));
